@@ -17,9 +17,9 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
 #include <libavutil/error.h>
 #include <libavutil/mathematics.h>
-#include <libavformat/avformat.h>
 }
 
 namespace iptv::decoder {
@@ -42,14 +42,12 @@ struct FFmpegDecoder::Impl {
   bool end_of_stream{false};
   explicit Impl(const std::string& codec_hint)
       : codec_name(codec_hint),
-        codec_context(
-            codec_hint.empty()
-                ? nullptr
-                : openCodecContext(codec_hint)),
+        codec_context(codec_hint.empty() ? nullptr : openCodecContext(codec_hint)),
         frame(allocateFrameBuffer()),
         packet(allocatePacketBuffer()) {}
   // Feeds one packet to the codec and appends every frame it completes on it.
-  void decodePacket(std::span<const uint8_t> compressed_data, std::vector<DecodedFrame>& frames, int64_t pts_us, int64_t dts_us);
+  void decodePacket(std::span<const uint8_t> compressed_data, std::vector<DecodedFrame>& frames,
+                    int64_t pts_us, int64_t dts_us);
 
   // Signals end of stream, then appends every frame the codec was still holding.
   void drainRemainingFrames(std::vector<DecodedFrame>& frames);
@@ -113,14 +111,13 @@ void FFmpegDecoder::Impl::releaseReadyFrames(std::vector<DecodedFrame>& frames) 
     if (status == AVERROR(EAGAIN) || status == AVERROR_EOF) {
       return;
     }
-    throw DecoderException(DecoderError::UnknownError,
-                           "FFmpeg failed to produce a frame: " + internal::describeStatus(status) + ".");
+    throw DecoderException(DecoderError::UnknownError, "FFmpeg failed to produce a frame: " +
+                                                           internal::describeStatus(status) + ".");
   }
 }
 
 void FFmpegDecoder::Impl::decodePacket(std::span<const uint8_t> compressed_data,
-                                       std::vector<DecodedFrame>& frames,
-                                       int64_t pts_us,
+                                       std::vector<DecodedFrame>& frames, int64_t pts_us,
                                        int64_t dts_us) {
   if (compressed_data.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
     throw DecoderException(DecoderError::UnknownError,
@@ -247,7 +244,8 @@ FFmpegDecoder::~FFmpegDecoder() = default;
 FFmpegDecoder::FFmpegDecoder(FFmpegDecoder&&) noexcept = default;
 FFmpegDecoder& FFmpegDecoder::operator=(FFmpegDecoder&&) noexcept = default;
 
-std::vector<DecodedFrame> FFmpegDecoder::decode(std::span<const uint8_t> compressed_data, int64_t pts_us, int64_t dts_us) {
+std::vector<DecodedFrame> FFmpegDecoder::decode(std::span<const uint8_t> compressed_data,
+                                                int64_t pts_us, int64_t dts_us) {
   Impl& impl = requireImpl();
   std::vector<DecodedFrame> frames;
   if (compressed_data.empty()) {

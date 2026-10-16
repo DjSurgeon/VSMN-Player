@@ -12,8 +12,8 @@ extern "C" {
 #include <cstring>
 #include <memory>
 #include <span>
-#include <vector>
 #include <stdexcept>
+#include <vector>
 
 #include "iptv/demux/ts_demuxer.hpp"
 
@@ -67,18 +67,17 @@ int readFromBuffer(void* opaque, uint8_t* buf, int buf_size) {
   return static_cast<int>(to_read);
 }
 
-} // anonymous namespace
+}  // anonymous namespace
 
 namespace iptv::demux {
 
 
-
-std::vector<DemuxedPacket> TsDemuxer::demux(
-    std::span<const uint8_t> ts_data,
-    int* video_stream_index,
-    int* audio_stream_index) {
-  if (video_stream_index) *video_stream_index = -1;
-  if (audio_stream_index) *audio_stream_index = -1;
+std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
+                                            int* video_stream_index, int* audio_stream_index) {
+  if (video_stream_index)
+    *video_stream_index = -1;
+  if (audio_stream_index)
+    *audio_stream_index = -1;
 
   DemuxState demux_state{ts_data.data(), ts_data.size(), 0};
 
@@ -88,8 +87,8 @@ std::vector<DemuxedPacket> TsDemuxer::demux(
     throw std::runtime_error("Failed to allocate AVIO buffer");
   }
 
-  AVIOContext* raw_avio = avio_alloc_context(avio_buf, buf_size, 0, &demux_state,
-                                               readFromBuffer, nullptr, nullptr);
+  AVIOContext* raw_avio =
+      avio_alloc_context(avio_buf, buf_size, 0, &demux_state, readFromBuffer, nullptr, nullptr);
   if (!raw_avio) {
     av_free(avio_buf);
     throw std::runtime_error("Failed to allocate AVIO context");
@@ -157,4 +156,4 @@ std::vector<DemuxedPacket> TsDemuxer::demux(
   return packets;
 }
 
-} // namespace iptv::demux
+}  // namespace iptv::demux

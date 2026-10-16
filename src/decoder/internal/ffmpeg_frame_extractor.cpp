@@ -1,10 +1,10 @@
 #include "internal/ffmpeg_frame_extractor.hpp"
-#include <iptv/decoder/decoder_error.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iptv/decoder/decoder_error.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -62,13 +62,15 @@ void copyPlane(const PlaneCopy& copy, uint8_t* destination) {
 void requireReadablePlanes(const std::array<PlaneCopy, kYuvPlaneCount>& planes) {
   for (const PlaneCopy& plane : planes) {
     if (plane.source == nullptr) {
-      throw DecoderException(DecoderError::CorruptData, "Decoder produced a frame with one of its YUV420P planes missing.");
+      throw DecoderException(DecoderError::CorruptData,
+                             "Decoder produced a frame with one of its YUV420P planes missing.");
     }
     const int linesize = plane.linesize < 0 ? -plane.linesize : plane.linesize;
     if (static_cast<std::size_t>(linesize) < plane.width_bytes) {
-      throw DecoderException(DecoderError::CorruptData, "Decoder produced a plane whose stride of " +
-                               std::to_string(plane.linesize) + " byte(s) cannot hold a row of " +
-                               std::to_string(plane.width_bytes) + " byte(s).");
+      throw DecoderException(DecoderError::CorruptData,
+                             "Decoder produced a plane whose stride of " +
+                                 std::to_string(plane.linesize) + " byte(s) cannot hold a row of " +
+                                 std::to_string(plane.width_bytes) + " byte(s).");
     }
   }
 }
@@ -85,9 +87,10 @@ void requireYuv420p(const AVFrame& frame) {
     return;
   }
   const char* format_name = av_get_pix_fmt_name(format);
-  throw DecoderException(DecoderError::InvalidFormat, "Decoder produced pixel format '" +
-                           std::string(format_name != nullptr ? format_name : "unknown") +
-                           "', but only 8-bit 4:2:0 YUV can be handed to the render path.");
+  throw DecoderException(DecoderError::InvalidFormat,
+                         "Decoder produced pixel format '" +
+                             std::string(format_name != nullptr ? format_name : "unknown") +
+                             "', but only 8-bit 4:2:0 YUV can be handed to the render path.");
 }
 
 }  // namespace
@@ -98,8 +101,9 @@ DecodedFrame extractDecodedFrame(const AVFrame& frame, int64_t pts, int64_t dura
   const int width = frame.width;
   const int height = frame.height;
   if (width <= 0 || height <= 0) {
-    throw DecoderException(DecoderError::InvalidFormat, "Decoder produced a frame with no picture area (" +
-                             std::to_string(width) + "x" + std::to_string(height) + ").");
+    throw DecoderException(DecoderError::InvalidFormat,
+                           "Decoder produced a frame with no picture area (" +
+                               std::to_string(width) + "x" + std::to_string(height) + ").");
   }
 
   const auto picture_width = static_cast<std::size_t>(width);

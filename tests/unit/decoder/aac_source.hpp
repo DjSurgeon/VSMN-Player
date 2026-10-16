@@ -19,8 +19,7 @@ namespace iptv::decoder::testing {
  * @return One packet per encoded frame, in output order.
  * @throws std::runtime_error when the encoder cannot be opened or fed.
  */
-[[nodiscard]] std::vector<std::vector<uint8_t>> encodeAacSineWave(int sample_rate,
-                                                                  int channels,
+[[nodiscard]] std::vector<std::vector<uint8_t>> encodeAacSineWave(int sample_rate, int channels,
                                                                   int duration_ms);
 
 }  // namespace iptv::decoder::testing

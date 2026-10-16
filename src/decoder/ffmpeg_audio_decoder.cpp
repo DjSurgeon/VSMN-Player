@@ -135,7 +135,8 @@ FFmpegAudioDecoder::Impl& FFmpegAudioDecoder::requireMutableImpl() {
   return *pimpl_;
 }
 
-std::vector<DecodedFrame> FFmpegAudioDecoder::decode(std::span<const uint8_t> compressed_data, int64_t pts_us, int64_t dts_us) {
+std::vector<DecodedFrame> FFmpegAudioDecoder::decode(std::span<const uint8_t> compressed_data,
+                                                     int64_t pts_us, int64_t dts_us) {
   auto& impl = requireMutableImpl();
 
   // Set up packet
@@ -190,7 +191,8 @@ std::vector<DecodedFrame> FFmpegAudioDecoder::flush() {
 CodecInfo FFmpegAudioDecoder::getCodecInfo() const {
   auto& impl = requireImpl();
   CodecIdentity id{impl.codec_ctx->codec->name, "", impl.codec_ctx->bit_rate, false};
-  AudioCodecParameters params{impl.codec_ctx->sample_rate, av_get_channel_layout_nb_channels(impl.codec_ctx->channel_layout)};
+  AudioCodecParameters params{impl.codec_ctx->sample_rate,
+                              av_get_channel_layout_nb_channels(impl.codec_ctx->channel_layout)};
   return CodecInfo(std::move(id), params);
 }
 

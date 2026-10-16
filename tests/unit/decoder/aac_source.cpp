@@ -109,16 +109,18 @@ void fillSineWave(AVFrame* frame, int sample_rate, int channels, int sample_offs
 }
 
 void add_adts_header(std::vector<uint8_t>& packet, int sample_rate, int channels) {
-  int profile = 1; // AAC LC in ADTS is 1 (Profile - 1, where LC is 2)
-  int freqIdx = 4; // 44100
-  if (sample_rate == 48000) freqIdx = 3;
+  int profile = 1;  // AAC LC in ADTS is 1 (Profile - 1, where LC is 2)
+  int freqIdx = 4;  // 44100
+  if (sample_rate == 48000)
+    freqIdx = 3;
   int chanCfg = channels;
   int frame_length = static_cast<int>(packet.size()) + 7;
 
   std::vector<uint8_t> adts(7);
   adts[0] = 0xFF;
   adts[1] = 0xF1;
-  adts[2] = static_cast<uint8_t>(((profile & 3) << 6) | ((freqIdx & 0x0F) << 2) | ((chanCfg >> 2) & 1));
+  adts[2] =
+      static_cast<uint8_t>(((profile & 3) << 6) | ((freqIdx & 0x0F) << 2) | ((chanCfg >> 2) & 1));
   adts[3] = static_cast<uint8_t>(((chanCfg & 3) << 6) | ((frame_length >> 11) & 3));
   adts[4] = static_cast<uint8_t>((frame_length >> 3) & 0xFF);
   adts[5] = static_cast<uint8_t>(((frame_length & 7) << 5) | 0x1F);
@@ -148,9 +150,8 @@ void requireEncoderAccepted(int status, const char* stage) {
 
 namespace iptv::decoder::testing {
 
-std::vector<std::vector<uint8_t>> encodeAacSineWave(int sample_rate,
-                                                      int channels,
-                                                      int duration_ms) {
+std::vector<std::vector<uint8_t>> encodeAacSineWave(int sample_rate, int channels,
+                                                    int duration_ms) {
   const EncoderContextPtr encoder = openAacEncoder(sample_rate, channels);
 
   const int frame_size = encoder->frame_size;

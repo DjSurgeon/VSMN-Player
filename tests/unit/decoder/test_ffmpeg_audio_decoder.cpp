@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
@@ -6,8 +7,8 @@
 #include <type_traits>
 #include <vector>
 
-#include "iptv/decoder/ffmpeg_audio_decoder.hpp"
 #include "aac_source.hpp"
+#include "iptv/decoder/ffmpeg_audio_decoder.hpp"
 
 using iptv::decoder::testing::encodeAacSineWave;
 
@@ -34,13 +35,13 @@ TEST(FFmpegAudioDecoderTest, UseAfterMoveThrowsLogicError) {
   FFmpegAudioDecoder moved(std::move(original));
 
   std::vector<uint8_t> dummy_data = {0x00, 0x01, 0x02};
-  
+
   // Calling decode on moved-from object should throw
   EXPECT_THROW({ original.decode(dummy_data); }, std::logic_error);
-  
+
   // Calling flush on moved-from object should throw
   EXPECT_THROW({ original.flush(); }, std::logic_error);
-  
+
   // Calling getCodecInfo on moved-from object should throw
   EXPECT_THROW({ original.getCodecInfo(); }, std::logic_error);
 }
@@ -50,7 +51,8 @@ TEST(FFmpegAudioDecoderTest, GetCodecInfoReturnsCorrectName) {
   EXPECT_EQ(aac_decoder.getCodecInfo().name, "aac");
 
   FFmpegAudioDecoder mp3_decoder("mp3");
-  EXPECT_EQ(mp3_decoder.getCodecInfo().name, "mp3"); // FFmpeg might resolve "mp3" to "mp3float" or "mp3"
+  EXPECT_EQ(mp3_decoder.getCodecInfo().name,
+            "mp3");  // FFmpeg might resolve "mp3" to "mp3float" or "mp3"
 }
 
 TEST(FFmpegAudioDecoderTest, EmptyDecodeReturnsEmptyFrames) {

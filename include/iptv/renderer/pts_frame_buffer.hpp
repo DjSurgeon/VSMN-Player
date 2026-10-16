@@ -46,7 +46,7 @@ struct PtsComparator {
     }
 
     if (ptsA != ptsB) {
-      return ptsA > ptsB; // min-heap: return true if lhs > rhs
+      return ptsA > ptsB;  // min-heap: return true if lhs > rhs
     }
 
     // Sequence number ensures FIFO stability for identical PTS values

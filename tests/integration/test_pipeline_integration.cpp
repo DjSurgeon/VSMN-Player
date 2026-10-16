@@ -14,8 +14,8 @@ extern "C" {
 #include <cstdint>
 #include <cstring>
 #include <memory>
-#include <stdexcept>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -169,8 +169,8 @@ TsSegment generateTsSegment(int video_frame_count, int audio_frame_count,
     throw std::runtime_error("Failed to allocate AVIO buffer");
   }
 
-  AVIOContext* raw_avio = avio_alloc_context(avio_buf, buf_size, 1, &muxer_state,
-                                              nullptr, writeToBuffer, nullptr);
+  AVIOContext* raw_avio =
+      avio_alloc_context(avio_buf, buf_size, 1, &muxer_state, nullptr, writeToBuffer, nullptr);
   if (!raw_avio) {
     av_free(avio_buf);
     throw std::runtime_error("Failed to allocate AVIO context");
@@ -215,8 +215,7 @@ TsSegment generateTsSegment(int video_frame_count, int audio_frame_count,
     uint8_t y_val = static_cast<uint8_t>((i * 17) & 0xFF);
     for (int y = 0; y < height; ++y) {
       for (int x = 0; x < width; ++x) {
-        frame->data[0][y * frame->linesize[0] + x] =
-            static_cast<uint8_t>((y_val + x + y) & 0xFF);
+        frame->data[0][y * frame->linesize[0] + x] = static_cast<uint8_t>((y_val + x + y) & 0xFF);
       }
     }
 
@@ -337,7 +336,8 @@ TsSegment generateTsSegment(int video_frame_count, int audio_frame_count,
 struct DemuxedPacket {
   int stream_index;
   std::vector<uint8_t> data;
-  int64_t pts; int64_t dts;
+  int64_t pts;
+  int64_t dts;
 };
 
 struct DemuxState {
@@ -358,10 +358,12 @@ int readFromBuffer(void* opaque, uint8_t* buf, int buf_size) {
   return static_cast<int>(to_read);
 }
 
-std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data,
-                                   int* video_stream_index, int* audio_stream_index) {
-  if (video_stream_index) *video_stream_index = -1;
-  if (audio_stream_index) *audio_stream_index = -1;
+std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data, int* video_stream_index,
+                                   int* audio_stream_index) {
+  if (video_stream_index)
+    *video_stream_index = -1;
+  if (audio_stream_index)
+    *audio_stream_index = -1;
 
   DemuxState demux_state{ts_data.data(), ts_data.size(), 0};
 
@@ -371,8 +373,8 @@ std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data,
     throw std::runtime_error("Failed to allocate AVIO buffer");
   }
 
-  AVIOContext* raw_avio = avio_alloc_context(avio_buf, buf_size, 0, &demux_state,
-                                              readFromBuffer, nullptr, nullptr);
+  AVIOContext* raw_avio =
+      avio_alloc_context(avio_buf, buf_size, 0, &demux_state, readFromBuffer, nullptr, nullptr);
   if (!raw_avio) {
     av_free(avio_buf);
     throw std::runtime_error("Failed to allocate AVIO context");
@@ -419,7 +421,8 @@ std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data,
     DemuxedPacket dp;
     dp.stream_index = pkt->stream_index;
     dp.data.assign(pkt->data, pkt->data + pkt->size);
-    dp.pts = pkt->pts; dp.dts = pkt->dts;
+    dp.pts = pkt->pts;
+    dp.dts = pkt->dts;
     packets.push_back(std::move(dp));
     av_packet_unref(pkt.get());
   }
@@ -431,8 +434,8 @@ std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data,
 
 class PipelineIntegrationTest : public ::testing::Test {
  protected:
-  static constexpr int kVideoFrameCount = 60;   // ~2s at 30fps
-  static constexpr int kAudioFrameCount = 94;   // ~2s at 48kHz, 1024 samples/frame
+  static constexpr int kVideoFrameCount = 60;  // ~2s at 30fps
+  static constexpr int kAudioFrameCount = 94;  // ~2s at 48kHz, 1024 samples/frame
   static constexpr int kWidth = 64;
   static constexpr int kHeight = 64;
 
@@ -445,8 +448,7 @@ class PipelineIntegrationTest : public ::testing::Test {
 
 TEST_F(PipelineIntegrationTest, DecodesVideoAndAudioFromTsSegment) {
   TsSegment segment = generateTsSegment(kVideoFrameCount, kAudioFrameCount,
-                                        /*audio_pts_offset_ms=*/0,
-                                        kWidth, kHeight);
+                                        /*audio_pts_offset_ms=*/0, kWidth, kHeight);
   ASSERT_GT(segment.data.size(), 0) << "TS segment should not be empty";
 
   int video_idx = -1, audio_idx = -1;
@@ -463,12 +465,14 @@ TEST_F(PipelineIntegrationTest, DecodesVideoAndAudioFromTsSegment) {
 
   for (const auto& packet : packets) {
     if (packet.stream_index == video_idx) {
-      auto frames = video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         video_frames.push_back(std::move(f));
       }
     } else if (packet.stream_index == audio_idx) {
-      auto frames = audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         audio_frames.push_back(std::move(f));
       }
@@ -545,8 +549,7 @@ TEST_F(PipelineIntegrationTest, DecodesVideoAndAudioFromTsSegment) {
 
 TEST_F(PipelineIntegrationTest, SurvivesDroppedPackets) {
   TsSegment segment = generateTsSegment(kVideoFrameCount, kAudioFrameCount,
-                                        /*audio_pts_offset_ms=*/0,
-                                        kWidth, kHeight);
+                                        /*audio_pts_offset_ms=*/0, kWidth, kHeight);
 
   int video_idx = -1, audio_idx = -1;
   std::vector<DemuxedPacket> packets = demuxTs(segment.data, &video_idx, &audio_idx);
@@ -567,7 +570,8 @@ TEST_F(PipelineIntegrationTest, SurvivesDroppedPackets) {
       if (video_packet_count % 3 == 0) {
         continue;  // Simulate dropped packet
       }
-      auto frames = video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         video_frames.push_back(std::move(f));
       }
@@ -576,7 +580,8 @@ TEST_F(PipelineIntegrationTest, SurvivesDroppedPackets) {
       if (audio_packet_count % 5 == 0) {
         continue;  // Simulate dropped packet
       }
-      auto frames = audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         audio_frames.push_back(std::move(f));
       }
@@ -615,8 +620,7 @@ TEST_F(PipelineIntegrationTest, SurvivesDroppedPackets) {
 
 TEST_F(PipelineIntegrationTest, SurvivesMalformedPackets) {
   TsSegment segment = generateTsSegment(kVideoFrameCount, kAudioFrameCount,
-                                        /*audio_pts_offset_ms=*/0,
-                                        kWidth, kHeight);
+                                        /*audio_pts_offset_ms=*/0, kWidth, kHeight);
 
   int video_idx = -1, audio_idx = -1;
   std::vector<DemuxedPacket> packets = demuxTs(segment.data, &video_idx, &audio_idx);
@@ -639,7 +643,8 @@ TEST_F(PipelineIntegrationTest, SurvivesMalformedPackets) {
         packet.data[6] ^= 0xFF;
         packet.data[7] ^= 0xFF;
       }
-      auto frames = video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         video_frames.push_back(std::move(f));
       }
@@ -651,7 +656,8 @@ TEST_F(PipelineIntegrationTest, SurvivesMalformedPackets) {
         packet.data[4] ^= 0xFF;
         packet.data[5] ^= 0xFF;
       }
-      auto frames = audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         audio_frames.push_back(std::move(f));
       }
@@ -691,8 +697,8 @@ TEST_F(PipelineIntegrationTest, HandlesExtremeAvSyncDrift) {
   // Audio starts 10 seconds after video
   constexpr int64_t kAudioOffsetMs = 10000;
 
-  TsSegment segment = generateTsSegment(kVideoFrameCount, kAudioFrameCount,
-                                        kAudioOffsetMs, kWidth, kHeight);
+  TsSegment segment =
+      generateTsSegment(kVideoFrameCount, kAudioFrameCount, kAudioOffsetMs, kWidth, kHeight);
 
   int video_idx = -1, audio_idx = -1;
   std::vector<DemuxedPacket> packets = demuxTs(segment.data, &video_idx, &audio_idx);
@@ -705,12 +711,14 @@ TEST_F(PipelineIntegrationTest, HandlesExtremeAvSyncDrift) {
 
   for (const auto& packet : packets) {
     if (packet.stream_index == video_idx) {
-      auto frames = video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          video_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         video_frames.push_back(std::move(f));
       }
     } else if (packet.stream_index == audio_idx) {
-      auto frames = audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
+      auto frames =
+          audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       for (auto& f : frames) {
         audio_frames.push_back(std::move(f));
       }
@@ -739,8 +747,7 @@ TEST_F(PipelineIntegrationTest, HandlesExtremeAvSyncDrift) {
   if (audio_frames.front().pts != AV_NOPTS_VALUE) {
     // Audio PTS should be significantly offset from video start
     // At 48kHz, 10s = 480000 ticks. Allow wide tolerance for decoder behavior.
-    EXPECT_GT(audio_frames.front().pts, 0)
-        << "Audio PTS should be positive with offset";
+    EXPECT_GT(audio_frames.front().pts, 0) << "Audio PTS should be positive with offset";
   }
 
   // Both streams should have monotonically increasing PTS
@@ -778,7 +785,8 @@ TEST_F(PipelineIntegrationTest, CodecInfoReflectsDecodedStream) {
       audio_decoder.decode(std::span<const uint8_t>{packet.data}, packet.pts, packet.dts);
       fed_audio = true;
     }
-    if (fed_video && fed_audio) break;
+    if (fed_video && fed_audio)
+      break;
   }
 
   CodecInfo video_info = video_decoder.getCodecInfo();

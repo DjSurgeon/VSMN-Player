@@ -16,7 +16,7 @@ bool PtsFrameBuffer::push(iptv::decoder::DecodedFrame frame) {
 
   queue_.push_back(QueueItem{std::move(frame), next_seq_num_++});
   std::push_heap(queue_.begin(), queue_.end(), PtsComparator{});
-  
+
   lock.unlock();
   cv_empty_.notify_one();
   return true;
@@ -29,7 +29,7 @@ std::optional<iptv::decoder::DecodedFrame> PtsFrameBuffer::pop() {
   if (aborted_ && queue_.empty()) {
     return std::nullopt;
   }
-  
+
   if (aborted_) {
     return std::nullopt;
   }

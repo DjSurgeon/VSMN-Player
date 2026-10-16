@@ -4,11 +4,11 @@
 #include <span>
 #include <vector>
 
-#include "iptv/decoder/ffmpeg_decoder.hpp"
+#include "aac_source.hpp"
 #include "iptv/decoder/ffmpeg_audio_decoder.hpp"
+#include "iptv/decoder/ffmpeg_decoder.hpp"
 #include "iptv/renderer/pts_frame_buffer.hpp"
 #include "mpeg4_source.hpp"
-#include "aac_source.hpp"
 
 using namespace iptv::decoder;
 using namespace iptv::renderer;
@@ -23,8 +23,8 @@ inline void appendFrames(std::vector<DecodedFrame>& into, std::vector<DecodedFra
 
 }  // namespace
 
-using iptv::decoder::testing::encodeMpeg4Pictures;
 using iptv::decoder::testing::encodeAacSineWave;
+using iptv::decoder::testing::encodeMpeg4Pictures;
 
 TEST(TestPtsOrdering, Scenario1_DecoderPtsPropagation) {
   // Feed packets with explicit microsecond PTS/DTS into FFmpegDecoder
@@ -57,8 +57,8 @@ TEST(TestPtsOrdering, Scenario1_DecoderPtsPropagation) {
   // Verify PTS are monotonic non-decreasing (synthesized from framerate).
   for (std::size_t i = 1; i < decoded.size(); ++i) {
     EXPECT_GE(decoded[i].pts, decoded[i - 1].pts)
-        << "Frame " << i << " PTS(" << decoded[i].pts
-        << ") < previous frame PTS(" << decoded[i - 1].pts << ")";
+        << "Frame " << i << " PTS(" << decoded[i].pts << ") < previous frame PTS("
+        << decoded[i - 1].pts << ")";
   }
 
   // Verify all frames have reasonable PTS values (not negative).
@@ -94,8 +94,8 @@ TEST(TestPtsOrdering, Scenario1_FFmpegAudioDecoderPtsPropagation) {
   // Verify PTS are monotonic non-decreasing.
   for (std::size_t i = 1; i < decoded.size(); ++i) {
     EXPECT_GE(decoded[i].pts, decoded[i - 1].pts)
-        << "Audio frame " << i << " PTS(" << decoded[i].pts
-        << ") < previous frame PTS(" << decoded[i - 1].pts << ")";
+        << "Audio frame " << i << " PTS(" << decoded[i].pts << ") < previous frame PTS("
+        << decoded[i - 1].pts << ")";
   }
 }
 
@@ -111,18 +111,15 @@ TEST(TestPtsOrdering, Scenario2_BFrameOutOfOrderReordering) {
   // Frame 1: PTS=80000, DTS=40000 (decoded second, presented third)
   // Frame 2: PTS=40000, DTS=80000 (decoded third, presented second)
 
-  DecodedFrame frame0(
-      FrameTiming{0, 1000},
-      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
-      std::vector<uint8_t>{});
-  DecodedFrame frame1(
-      FrameTiming{80000, 1000},
-      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
-      std::vector<uint8_t>{});
-  DecodedFrame frame2(
-      FrameTiming{40000, 1000},
-      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
-      std::vector<uint8_t>{});
+  DecodedFrame frame0(FrameTiming{0, 1000},
+                      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
+                      std::vector<uint8_t>{});
+  DecodedFrame frame1(FrameTiming{80000, 1000},
+                      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
+                      std::vector<uint8_t>{});
+  DecodedFrame frame2(FrameTiming{40000, 1000},
+                      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
+                      std::vector<uint8_t>{});
 
   // Push in decoding order (DTS order): 0, then 80000, then 40000
   buffer.push(std::move(frame0));
@@ -218,16 +215,15 @@ TEST(TestPtsOrdering, Scenario4_MonotonicityAndDiscontinuityDetection) {
   // PTS should be monotonically non-decreasing despite internal synthesis.
   for (std::size_t i = 1; i < decoded.size(); ++i) {
     EXPECT_GE(decoded[i].pts, decoded[i - 1].pts)
-        << "Discontinuity test: frame " << i << " PTS(" << decoded[i].pts
-        << ") < frame " << i - 1 << " PTS(" << decoded[i - 1].pts << ")";
+        << "Discontinuity test: frame " << i << " PTS(" << decoded[i].pts << ") < frame " << i - 1
+        << " PTS(" << decoded[i - 1].pts << ")";
   }
 
   // Verify decoder state is not corrupted: subsequent decode calls should work.
   FFmpegDecoder newDecoder("mpeg4");
   auto packets = encodeMpeg4Pictures(32, 24, 1, 0);
   EXPECT_NO_THROW({
-    std::vector<DecodedFrame> moreFrames =
-        newDecoder.decode(std::span<const uint8_t>{packets[0]});
+    std::vector<DecodedFrame> moreFrames = newDecoder.decode(std::span<const uint8_t>{packets[0]});
     (void)moreFrames;
   });
 }

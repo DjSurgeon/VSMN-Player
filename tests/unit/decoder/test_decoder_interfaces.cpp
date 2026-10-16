@@ -76,14 +76,16 @@ static_assert(
 
 class MockVideoDecoder : public IVideoDecoder {
  public:
-  MOCK_METHOD(std::vector<DecodedFrame>, decode, (std::span<const uint8_t>, int64_t, int64_t), (override));
+  MOCK_METHOD(std::vector<DecodedFrame>, decode, (std::span<const uint8_t>, int64_t, int64_t),
+              (override));
   MOCK_METHOD(std::vector<DecodedFrame>, flush, (), (override));
   MOCK_METHOD(CodecInfo, getCodecInfo, (), (const, override));
 };
 
 class MockAudioDecoder : public IAudioDecoder {
  public:
-  MOCK_METHOD(std::vector<DecodedFrame>, decode, (std::span<const uint8_t>, int64_t, int64_t), (override));
+  MOCK_METHOD(std::vector<DecodedFrame>, decode, (std::span<const uint8_t>, int64_t, int64_t),
+              (override));
   MOCK_METHOD(std::vector<DecodedFrame>, flush, (), (override));
   MOCK_METHOD(CodecInfo, getCodecInfo, (), (const, override));
 };
@@ -95,7 +97,8 @@ TEST(DecoderInterfacesTest, VideoDecoderMocking) {
   EXPECT_CALL(mock_video, decode(_, _, _)).WillOnce(Return(makeFrames(std::move(dummy_frame))));
 
   const std::vector<uint8_t> packet = {0x12, 0x34};
-  const std::vector<DecodedFrame> result = mock_video.decode(std::span<const uint8_t>{packet}, -1, -1);
+  const std::vector<DecodedFrame> result =
+      mock_video.decode(std::span<const uint8_t>{packet}, -1, -1);
 
   ASSERT_EQ(result.size(), 1U);
   EXPECT_EQ(result[0].media_type, MediaType::Video);
@@ -111,7 +114,8 @@ TEST(DecoderInterfacesTest, AudioDecoderMocking) {
   EXPECT_CALL(mock_audio, decode(_, _, _)).WillOnce(Return(makeFrames(std::move(dummy_frame))));
 
   const std::vector<uint8_t> packet = {0x01, 0x02};
-  const std::vector<DecodedFrame> result = mock_audio.decode(std::span<const uint8_t>{packet}, -1, -1);
+  const std::vector<DecodedFrame> result =
+      mock_audio.decode(std::span<const uint8_t>{packet}, -1, -1);
 
   ASSERT_EQ(result.size(), 1U);
   EXPECT_EQ(result[0].media_type, MediaType::Audio);
@@ -130,7 +134,8 @@ TEST(DecoderInterfacesTest, VideoDecoderReturnsMultipleFramesInOrder) {
       .WillOnce(Return(makeFrames(std::move(first), std::move(second), std::move(third))));
 
   const std::vector<uint8_t> packet = {0x12, 0x34, 0x56};
-  const std::vector<DecodedFrame> result = mock_video.decode(std::span<const uint8_t>{packet}, -1, -1);
+  const std::vector<DecodedFrame> result =
+      mock_video.decode(std::span<const uint8_t>{packet}, -1, -1);
 
   ASSERT_EQ(result.size(), 3U);
   EXPECT_EQ(result[0].pts, 1000);
@@ -150,7 +155,8 @@ TEST(DecoderInterfacesTest, AudioDecoderReturnsMultipleFramesInOrder) {
       .WillOnce(Return(makeFrames(std::move(first), std::move(second))));
 
   const std::vector<uint8_t> packet = {0x01, 0x02};
-  const std::vector<DecodedFrame> result = mock_audio.decode(std::span<const uint8_t>{packet}, -1, -1);
+  const std::vector<DecodedFrame> result =
+      mock_audio.decode(std::span<const uint8_t>{packet}, -1, -1);
 
   ASSERT_EQ(result.size(), 2U);
   EXPECT_EQ(result[0].sample_rate, 44100);

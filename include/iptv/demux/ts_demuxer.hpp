@@ -63,7 +63,7 @@ enum class StreamType { Video, Audio, Unknown };
  *         recognizable PSI/SI tables.
  */
 class TsDemuxer {
-public:
+ public:
   TsDemuxer() = default;
 
   /**
@@ -75,10 +75,9 @@ public:
    *                                within the TS, if one is found.
    * @return Vector of demuxed packets classified by stream type.
    */
-  std::vector<DemuxedPacket> demux(
-      std::span<const uint8_t> ts_data,
-      int* video_stream_index = nullptr,
-      int* audio_stream_index = nullptr);
+  std::vector<DemuxedPacket> demux(std::span<const uint8_t> ts_data,
+                                   int* video_stream_index = nullptr,
+                                   int* audio_stream_index = nullptr);
 };
 
-} // namespace iptv::demux
+}  // namespace iptv::demux

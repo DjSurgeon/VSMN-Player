@@ -12,15 +12,14 @@ using namespace iptv::decoder;
 using namespace iptv::renderer;
 
 DecodedFrame MakeVideoFrame(int64_t pts) {
-  return DecodedFrame(
-      FrameTiming{pts, 1000},
-      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
-      std::vector<uint8_t>{});
+  return DecodedFrame(FrameTiming{pts, 1000},
+                      VideoFrameGeometry{1920, 1080, PixelFormat::YUV420P, {1920, 960, 960, 0}},
+                      std::vector<uint8_t>{});
 }
 
 TEST(PtsFrameBufferTest, InOrderPop) {
   PtsFrameBuffer buffer(10);
-  
+
   buffer.push(MakeVideoFrame(100));
   buffer.push(MakeVideoFrame(50));
   buffer.push(MakeVideoFrame(200));
@@ -37,11 +36,11 @@ TEST(PtsFrameBufferTest, InOrderPop) {
 
 TEST(PtsFrameBufferTest, StabilityIdenticalPts) {
   PtsFrameBuffer buffer(10);
-  
+
   // Create frames with identical PTS
   auto frame1 = MakeVideoFrame(100);
-  frame1.duration = 1; // Mark to identify
-  
+  frame1.duration = 1;  // Mark to identify
+
   auto frame2 = MakeVideoFrame(100);
   frame2.duration = 2;
 
@@ -57,11 +56,11 @@ TEST(PtsFrameBufferTest, StabilityIdenticalPts) {
 
 TEST(PtsFrameBufferTest, WrapAround) {
   PtsFrameBuffer buffer(10);
-  
-  int64_t max_pts = (1LL << 33) * 100 / 9; // ~95443717688
+
+  int64_t max_pts = (1LL << 33) * 100 / 9;  // ~95443717688
   int64_t before_wrap = max_pts - 100;
   int64_t after_wrap = 50;
-  
+
   buffer.push(MakeVideoFrame(after_wrap));
   buffer.push(MakeVideoFrame(before_wrap));
 
@@ -75,14 +74,12 @@ TEST(PtsFrameBufferTest, WrapAround) {
 
 TEST(PtsFrameBufferTest, PushBlocksWhenFull) {
   PtsFrameBuffer buffer(2);
-  
+
   buffer.push(MakeVideoFrame(1));
   buffer.push(MakeVideoFrame(2));
 
   bool pushed = false;
-  std::thread t([&]() {
-    pushed = buffer.push(MakeVideoFrame(3));
-  });
+  std::thread t([&]() { pushed = buffer.push(MakeVideoFrame(3)); });
 
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
   auto popped = buffer.pop();
@@ -90,10 +87,10 @@ TEST(PtsFrameBufferTest, PushBlocksWhenFull) {
 
   t.join();
   EXPECT_TRUE(pushed);
-  
+
   popped = buffer.pop();
   EXPECT_EQ(popped->pts, 2);
-  
+
   popped = buffer.pop();
   EXPECT_EQ(popped->pts, 3);
 }
@@ -101,18 +98,16 @@ TEST(PtsFrameBufferTest, PushBlocksWhenFull) {
 TEST(PtsFrameBufferTest, AbortWakesPushAndPop) {
   PtsFrameBuffer buffer_push(1);
   PtsFrameBuffer buffer_pop(1);
-  
+
   // Fill buffer_push so push blocks
   buffer_push.push(MakeVideoFrame(1));
 
   bool push_result = true;
-  std::thread t_push([&]() {
-    push_result = buffer_push.push(MakeVideoFrame(2));
-  });
+  std::thread t_push([&]() { push_result = buffer_push.push(MakeVideoFrame(2)); });
 
   bool pop_result = true;
   std::thread t_pop([&]() {
-    auto res = buffer_pop.pop(); // blocks because empty
+    auto res = buffer_pop.pop();  // blocks because empty
     if (!res) {
       pop_result = false;
     }
@@ -157,8 +152,10 @@ TEST(PtsFrameBufferTest, ConcurrencyStress) {
     });
   }
 
-  for (auto& t : producers) t.join();
-  for (auto& t : consumers) t.join();
+  for (auto& t : producers)
+    t.join();
+  for (auto& t : consumers)
+    t.join();
 
   EXPECT_EQ(pushed_count, 400);
   EXPECT_EQ(popped_count, 400);
