@@ -22,6 +22,7 @@ add_library(iptv_core STATIC
     player/internal/url_resolver.cpp
     player/playback_orchestrator.cpp
     renderer/pts_frame_buffer.cpp
+    renderer/opengl_renderer.cpp
     demux/ts_demuxer.cpp
 )
 target_include_directories(iptv_core PRIVATE
