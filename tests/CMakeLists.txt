@@ -16,6 +16,7 @@ add_executable(unit_tests
     unit/network/test_i_http_client.cpp
     unit/network/test_http_client_advanced.cpp
     unit/network/test_http_client_errors.cpp
+    unit/network/test_http_client_errors.cpp
     unit/manifest/test_playlist_parse_result.cpp
     unit/manifest/test_playlist_attribute_scanner.cpp
     unit/manifest/test_playlist_m3u8_parser.cpp
@@ -29,6 +30,7 @@ add_executable(unit_tests
     unit/decoder/test_ffmpeg_audio_decoder.cpp
     unit/decoder/test_ffmpeg_decoder.cpp
     unit/decoder/test_pts_ordering.cpp
+    unit/decoder/test_ffmpeg_frame_extractor.cpp
     unit/decoder/test_ffmpeg_frame_extractor.cpp
     unit/decoder/test_decoder_frame.cpp
     unit/decoder/test_decoder_codec_info.cpp
