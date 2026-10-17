@@ -16,6 +16,7 @@ add_executable(unit_tests
     unit/network/test_i_http_client.cpp
     unit/network/test_http_client_advanced.cpp
     unit/network/test_http_client_errors.cpp
+    unit/network/test_http_client_errors.cpp
     unit/manifest/test_playlist_parse_result.cpp
     unit/manifest/test_playlist_attribute_scanner.cpp
     unit/manifest/test_playlist_m3u8_parser.cpp
@@ -27,8 +28,9 @@ add_executable(unit_tests
     unit/decoder/aac_source.cpp
     unit/decoder/test_decoder_interfaces.cpp
     unit/decoder/test_ffmpeg_audio_decoder.cpp
-    unit/decoder/test_pts_ordering.cpp
     unit/decoder/test_ffmpeg_decoder.cpp
+    unit/decoder/test_pts_ordering.cpp
+    unit/decoder/test_ffmpeg_frame_extractor.cpp
     unit/decoder/test_ffmpeg_frame_extractor.cpp
     unit/decoder/test_decoder_frame.cpp
     unit/decoder/test_decoder_codec_info.cpp
@@ -38,6 +40,7 @@ add_executable(unit_tests
     unit/renderer/test_pts_frame_buffer.cpp
     unit/renderer/test_render_frame.cpp
     unit/renderer/test_renderer_interfaces.cpp
+    unit/renderer/test_renderer_dependencies.cpp
 )
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
