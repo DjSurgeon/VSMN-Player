@@ -7,8 +7,6 @@
 
 namespace iptv::renderer {
 
-class OpenGLRenderer::Impl;
-
 class OpenGLRenderer : public IVideoRenderer {
  public:
   OpenGLRenderer(int width = 1920, int height = 1080, bool fullscreen = false, bool vsync = true,
@@ -17,8 +15,9 @@ class OpenGLRenderer : public IVideoRenderer {
 
   OpenGLRenderer(const OpenGLRenderer&) = delete;
   OpenGLRenderer& operator=(const OpenGLRenderer&) = delete;
-  OpenGLRenderer(OpenGLRenderer&&) noexcept;
-  OpenGLRenderer& operator=(OpenGLRenderer&&) noexcept;
+
+  OpenGLRenderer(OpenGLRenderer&&) noexcept = default;
+  OpenGLRenderer& operator=(OpenGLRenderer&&) noexcept = default;
 
   void initialize(int width, int height, double framerate) override;
   void render(decoder::DecodedFrame frame) override;
@@ -27,6 +26,7 @@ class OpenGLRenderer : public IVideoRenderer {
   bool isContextActive() const noexcept;
 
  private:
+  class Impl;
   std::unique_ptr<Impl> impl_;
 };
 
