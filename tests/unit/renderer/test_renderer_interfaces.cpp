@@ -31,7 +31,7 @@ TEST(RendererInterfaceTest, VideoRendererInitializesWithResolutionAndFramerate) 
   MockVideoRenderer renderer;
 
   EXPECT_CALL(renderer, initialize(1920, 1080, 30.0))
-      .WillOnce(::testing::Invoke([](int w, int h, double f) {
+      .WillOnce(::testing::Invoke([](int /*w*/, int /*h*/, double /*f*/) {
         // Initialize logic
       }));
 
@@ -68,9 +68,10 @@ TEST(RendererInterfaceTest, VideoRendererGetVideoStatsReturnsDefaultStats) {
 TEST(RendererInterfaceTest, AudioRendererInitializesWithSampleRateAndChannels) {
   MockAudioRenderer renderer;
 
-  EXPECT_CALL(renderer, initialize(48000, 2)).WillOnce(::testing::Invoke([](int sr, int ch) {
-    // Initialize logic
-  }));
+  EXPECT_CALL(renderer, initialize(48000, 2))
+      .WillOnce(::testing::Invoke([](int /*sr*/, int /*ch*/) {
+        // Initialize logic
+      }));
 
   renderer.initialize(48000, 2);
 }
