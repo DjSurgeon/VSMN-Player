@@ -191,8 +191,7 @@ std::vector<DecodedFrame> FFmpegAudioDecoder::flush() {
 CodecInfo FFmpegAudioDecoder::getCodecInfo() const {
   auto& impl = requireImpl();
   CodecIdentity id{impl.codec_ctx->codec->name, "", impl.codec_ctx->bit_rate, false};
-  AudioCodecParameters params{impl.codec_ctx->sample_rate,
-                              av_get_channel_layout_nb_channels(impl.codec_ctx->channel_layout)};
+  AudioCodecParameters params{impl.codec_ctx->sample_rate, impl.codec_ctx->ch_layout.nb_channels};
   return CodecInfo(std::move(id), params);
 }
 
