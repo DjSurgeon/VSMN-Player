@@ -35,6 +35,8 @@ RUN apt-get install -y \
     libswscale-dev \
     libswresample-dev \
     libsdl2-dev \
+    libglfw3-dev \
+    libglew-dev \
     lcov \
     gcovr \
     libgl1-mesa-dri \

@@ -58,6 +58,7 @@ class IptvPlayerConan(ConanFile):
         self.requires("libcurl/8.10.1")
         self.requires("ffmpeg/6.1")
         self.requires("gtest/1.14.0")
+        self.requires("glm/1.0.1")
 
     def build_requirements(self):
         self.test_requires("cpp-httplib/0.15.3")
