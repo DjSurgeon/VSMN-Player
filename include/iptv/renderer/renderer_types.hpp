@@ -5,6 +5,44 @@
 namespace iptv::renderer {
 
 /**
+ * @brief Texture format enumeration.
+ *
+ * GPU-agnostic texture formats used across the rendering pipeline.
+ * Maps to common Vulkan/DirectX/OpenGL formats without tying to any
+ * specific API.
+ */
+enum class TextureFormat : uint8_t {
+  /// YUV 4:2:0 planar format (common for video decoding).
+  YUV420P,
+  /// RGBA 32-bit format.
+  RGBA32,
+  /// Depth-stencil combined format.
+  Depth24Stencil8,
+};
+
+/**
+ * @brief Overall renderer statistics collected during rendering.
+ *
+ * Combines video and audio rendering metrics into a single stats
+ * struct for holistic performance tracking.
+ */
+struct RendererStats {
+  /// Total number of frames successfully rendered.
+  uint64_t frames_rendered{0};
+  /// Total number of frames dropped (not presented).
+  uint64_t frames_dropped{0};
+  /// Total number of audio samples played.
+  uint64_t audio_samples_played{0};
+  /// Total number of buffer underruns experienced during playback.
+  uint64_t audio_underruns{0};
+  /// Average latency in milliseconds across all rendered frames.
+  double average_latency_ms{0.0};
+  /// Audio-to-video synchronization error in microseconds.
+  /// Positive means audio leads video, negative means video leads audio.
+  int64_t sync_error_us{0};
+};
+
+/**
  * @brief Video renderer statistics collected during rendering.
  *
  * Tracked metrics for video frame rendering performance and frame handling.
