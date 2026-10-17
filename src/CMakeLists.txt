@@ -37,6 +37,11 @@ target_link_libraries(iptv_core PUBLIC
     ffmpeg::avformat
     ffmpeg::avutil
     ffmpeg::swresample
+    OpenGL::GL
+    glfw
+    GLEW::GLEW
+    glm::glm
+    SDL2::SDL2
     project_config
 )
 

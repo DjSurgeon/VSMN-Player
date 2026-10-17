@@ -66,6 +66,11 @@ endif()
 
 # Locate dependencies managed by Conan 2
 find_package(CURL REQUIRED)
+find_package(OpenGL REQUIRED)
+find_package(glfw3 CONFIG REQUIRED)
+find_package(GLEW REQUIRED)
+find_package(glm REQUIRED)
+find_package(SDL2 CONFIG REQUIRED)
 
 # Include source directories
 add_subdirectory(src)
