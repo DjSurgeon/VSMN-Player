@@ -1,6 +1,7 @@
 #include "iptv/renderer/opengl_renderer.hpp"
 #include "iptv/renderer/shader_program.hpp"
 #include "iptv/renderer/yuv_texture_manager.hpp"
+#include <iostream>
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -10,6 +11,14 @@
 #include <mutex>
 #include <stdexcept>
 #include <utility>
+
+static void checkOpenGLError(const char* operation) noexcept {
+  GLenum err;
+  while ((err = glGetError()) != GL_NO_ERROR) {
+    (void)operation;
+    (void)err;
+  }
+}
 
 namespace iptv::renderer {
 
@@ -126,6 +135,7 @@ OpenGLRenderer::Impl::~Impl() {
       glDeleteBuffers(1, &vbo);
       vbo = 0;
     }
+    texture_manager.release();
     shader_program.reset();
     glfwMakeContextCurrent(nullptr);
     glfwDestroyWindow(window);
@@ -159,13 +169,23 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   if (!impl_ || !impl_->is_context_active || !impl_->window) {
     return;
   }
-  if (frame.media_type != decoder::MediaType::Video || frame.data.empty()) {
-    // Frame has no video payload
+  if (frame.media_type != decoder::MediaType::Video || frame.data.empty() ||
+      frame.width <= 0 || frame.height <= 0 || impl_->width <= 0 || impl_->height <= 0) {
     return;
   }
 
   glfwMakeContextCurrent(impl_->window);
+  checkOpenGLError("pre-render");
+
+  // Clear full window buffer to black for letterbox/pillarbox bars
   glViewport(0, 0, impl_->width, impl_->height);
+  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+
+  // Calculate letterbox/pillarbox viewport for video aspect ratio
+  const auto vp = calculateLetterboxViewport(impl_->width, impl_->height, frame.width, frame.height);
+  glViewport(vp.x, vp.y, vp.width, vp.height);
+
   impl_->texture_manager.upload(frame);
 
   impl_->shader_program->use();
@@ -181,6 +201,7 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   glfwSwapBuffers(impl_->window);
   glfwPollEvents();
   impl_->stats.frames_rendered++;
+  checkOpenGLError("post-render");
 }
 
 VideoRendererStats OpenGLRenderer::getVideoStats() const {
