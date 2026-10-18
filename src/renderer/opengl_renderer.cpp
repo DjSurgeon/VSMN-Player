@@ -1,9 +1,12 @@
 #include "iptv/renderer/opengl_renderer.hpp"
+#include "iptv/renderer/shader_program.hpp"
+#include "iptv/renderer/yuv_texture_manager.hpp"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <utility>
@@ -14,16 +17,21 @@ static std::atomic<int> s_glfw_ref_count{0};
 static std::mutex s_glfw_mutex;
 
 class OpenGLRenderer::Impl {
- public:
-  int width{1920};
-  int height{1080};
-  bool vsync{true};
-  bool is_context_active{false};
-  GLFWwindow* window{nullptr};
-  VideoRendererStats stats{};
+  public:
+   int width{1920};
+   int height{1080};
+   bool vsync{true};
+   bool is_context_active{false};
+   GLFWwindow* window{nullptr};
+   VideoRendererStats stats{};
 
-  Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible);
-  ~Impl();
+   std::unique_ptr<ShaderProgram> shader_program;
+   YuvTextureManager texture_manager;
+   GLuint vao{0};
+   GLuint vbo{0};
+
+   Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible);
+   ~Impl();
 };
 
 OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible)
@@ -79,12 +87,46 @@ OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bo
   }
 
   is_context_active = true;
+
+  shader_program = std::make_unique<ShaderProgram>(kYuvVertexShader, kYuvFragmentShader);
+
+  const float quad_vertices[] = {
+      -1.0f,  1.0f,     0.0f, 0.0f,
+      -1.0f, -1.0f,     0.0f, 1.0f,
+       1.0f, -1.0f,     1.0f, 1.0f,
+
+      -1.0f,  1.0f,     0.0f, 0.0f,
+       1.0f, -1.0f,     1.0f, 1.0f,
+       1.0f,  1.0f,     1.0f, 0.0f
+  };
+  glGenVertexArrays(1, &vao);
+  glGenBuffers(1, &vbo);
+  glBindVertexArray(vao);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(quad_vertices), quad_vertices, GL_STATIC_DRAW);
+
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+  glBindVertexArray(0);
 }
 
 OpenGLRenderer::Impl::~Impl() {
   if (window) {
     glfwMakeContextCurrent(window);
-    // GL resources cleanup
+    if (vao != 0) {
+      glDeleteVertexArrays(1, &vao);
+      vao = 0;
+    }
+    if (vbo != 0) {
+      glDeleteBuffers(1, &vbo);
+      vbo = 0;
+    }
+    shader_program.reset();
     glfwMakeContextCurrent(nullptr);
     glfwDestroyWindow(window);
     window = nullptr;
@@ -114,10 +156,31 @@ void OpenGLRenderer::initialize(int width, int height, double framerate) {
 }
 
 void OpenGLRenderer::render(decoder::DecodedFrame frame) {
-  (void)frame;
-  if (impl_) {
-    impl_->stats.frames_rendered++;
+  if (!impl_ || !impl_->is_context_active || !impl_->window) {
+    return;
   }
+  if (frame.media_type != decoder::MediaType::Video || frame.data.empty()) {
+    // Frame has no video payload
+    return;
+  }
+
+  glfwMakeContextCurrent(impl_->window);
+  glViewport(0, 0, impl_->width, impl_->height);
+  impl_->texture_manager.upload(frame);
+
+  impl_->shader_program->use();
+  impl_->texture_manager.bind(0);
+  impl_->shader_program->setUniform("texture_y", 0);
+  impl_->shader_program->setUniform("texture_u", 1);
+  impl_->shader_program->setUniform("texture_v", 2);
+
+  glBindVertexArray(impl_->vao);
+  glDrawArrays(GL_TRIANGLES, 0, 6);
+  glBindVertexArray(0);
+
+  glfwSwapBuffers(impl_->window);
+  glfwPollEvents();
+  impl_->stats.frames_rendered++;
 }
 
 VideoRendererStats OpenGLRenderer::getVideoStats() const {
