@@ -16,8 +16,8 @@ class OpenGLRenderer : public IVideoRenderer {
   OpenGLRenderer(const OpenGLRenderer&) = delete;
   OpenGLRenderer& operator=(const OpenGLRenderer&) = delete;
 
-  OpenGLRenderer(OpenGLRenderer&&) noexcept = default;
-  OpenGLRenderer& operator=(OpenGLRenderer&&) noexcept = default;
+  OpenGLRenderer(OpenGLRenderer&&) noexcept;
+  OpenGLRenderer& operator=(OpenGLRenderer&&) noexcept;
 
   void initialize(int width, int height, double framerate) override;
   void render(decoder::DecodedFrame frame) override;

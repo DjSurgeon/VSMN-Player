@@ -13,8 +13,31 @@ namespace iptv::renderer {
 static std::atomic<int> s_glfw_ref_count{0};
 static std::mutex s_glfw_mutex;
 
+class OpenGLRenderer::Impl {
+ public:
+  int width{1920};
+  int height{1080};
+  bool vsync{true};
+  bool is_context_active{false};
+  GLFWwindow* window{nullptr};
+  VideoRendererStats stats{};
+
+  Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible);
+  ~Impl();
+};
+
 OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible)
     : width{w}, height{h}, vsync{vsync_enabled}, is_context_active{false} {
+  {
+    std::lock_guard<std::mutex> lock{s_glfw_mutex};
+    if (s_glfw_ref_count == 0) {
+      if (!glfwInit()) {
+        throw std::runtime_error("Failed to initialize GLFW");
+      }
+    }
+    s_glfw_ref_count++;
+  }
+
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -24,10 +47,10 @@ OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bo
                             nullptr);
   if (!window) {
     std::lock_guard<std::mutex> lock{s_glfw_mutex};
+    s_glfw_ref_count--;
     if (s_glfw_ref_count == 0) {
       glfwTerminate();
     }
-    s_glfw_ref_count--;
     throw std::runtime_error("Failed to create GLFW window");
   }
 
@@ -39,11 +62,13 @@ OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bo
     glfwMakeContextCurrent(nullptr);
     glfwDestroyWindow(window);
     window = nullptr;
-    std::lock_guard<std::mutex> lock{s_glfw_mutex};
-    if (s_glfw_ref_count == 0) {
-      glfwTerminate();
+    {
+      std::lock_guard<std::mutex> lock{s_glfw_mutex};
+      s_glfw_ref_count--;
+      if (s_glfw_ref_count == 0) {
+        glfwTerminate();
+      }
     }
-    s_glfw_ref_count--;
     throw std::runtime_error("Failed to initialize GLEW");
   }
 
@@ -76,6 +101,9 @@ OpenGLRenderer::OpenGLRenderer(int width, int height, bool fullscreen, bool vsyn
     : impl_(std::make_unique<Impl>(width, height, fullscreen, vsync, visible)) {}
 
 OpenGLRenderer::~OpenGLRenderer() = default;
+
+OpenGLRenderer::OpenGLRenderer(OpenGLRenderer&&) noexcept = default;
+OpenGLRenderer& OpenGLRenderer::operator=(OpenGLRenderer&&) noexcept = default;
 
 void OpenGLRenderer::initialize(int width, int height, double framerate) {
   if (impl_) {
