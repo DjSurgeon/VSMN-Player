@@ -41,6 +41,7 @@ add_executable(unit_tests
     unit/renderer/test_render_frame.cpp
     unit/renderer/test_renderer_interfaces.cpp
     unit/renderer/test_renderer_dependencies.cpp
+    unit/renderer/test_opengl_renderer.cpp
 )
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
