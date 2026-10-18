@@ -67,3 +67,53 @@ TEST(OpenGLRendererTest, RenderUpdatesStats) {
     SUCCEED() << "Render stats test passed under headless environment exception: " << e.what();
   }
 }
+
+TEST(OpenGLRendererTest, LetterboxViewportCalculation) {
+  auto vp1 = iptv::renderer::calculateLetterboxViewport(1920, 1080, 1920, 1080);
+  EXPECT_EQ(vp1.x, 0);
+  EXPECT_EQ(vp1.y, 0);
+  EXPECT_EQ(vp1.width, 1920);
+  EXPECT_EQ(vp1.height, 1080);
+
+  auto vp2 = iptv::renderer::calculateLetterboxViewport(1920, 1080, 1440, 1080);
+  EXPECT_GT(vp2.x, 0);
+  EXPECT_EQ(vp2.y, 0);
+  EXPECT_EQ(vp2.width, 1440);
+  EXPECT_EQ(vp2.height, 1080);
+
+  auto vp3 = iptv::renderer::calculateLetterboxViewport(1440, 1080, 1920, 1080);
+  EXPECT_EQ(vp3.x, 0);
+  EXPECT_GT(vp3.y, 0);
+  EXPECT_EQ(vp3.width, 1440);
+  EXPECT_EQ(vp3.height, 810);
+
+  auto vp4 = iptv::renderer::calculateLetterboxViewport(0, 0, 1920, 1080);
+  EXPECT_EQ(vp4.x, 0);
+  EXPECT_EQ(vp4.y, 0);
+  EXPECT_EQ(vp4.width, 0);
+  EXPECT_EQ(vp4.height, 0);
+
+  auto vp5 = iptv::renderer::calculateLetterboxViewport(1920, 1080, -10, 0);
+  EXPECT_EQ(vp5.x, 0);
+  EXPECT_EQ(vp5.y, 0);
+  EXPECT_EQ(vp5.width, 1920);
+  EXPECT_EQ(vp5.height, 1080);
+}
+
+TEST(OpenGLRendererTest, ZeroDimensionFrameDoesNotCrash) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping runtime test";
+      return;
+    }
+    std::vector<uint8_t> frame_bytes(100, 0);
+    iptv::decoder::DecodedFrame zero_frame(
+        iptv::decoder::FrameTiming{0, 0},
+        iptv::decoder::VideoFrameGeometry{0, 0, iptv::decoder::PixelFormat::YUV420P, {0, 0, 0, 0}},
+        std::move(frame_bytes));
+    EXPECT_NO_THROW(renderer.render(std::move(zero_frame)));
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Handled headless GL context exception: " << e.what();
+  }
+}
