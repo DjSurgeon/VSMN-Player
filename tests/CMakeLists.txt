@@ -44,6 +44,7 @@ add_executable(unit_tests
     unit/renderer/test_opengl_renderer.cpp
     unit/renderer/test_shader_program.cpp
     unit/renderer/test_yuv_texture_manager.cpp
+    unit/renderer/test_sdl_audio_renderer.cpp
 )
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
