@@ -25,6 +25,7 @@ add_library(iptv_core STATIC
     renderer/opengl_renderer.cpp
     renderer/shader_program.cpp
     renderer/yuv_texture_manager.cpp
+    renderer/sdl_audio_renderer.cpp
     demux/ts_demuxer.cpp
 )
 target_include_directories(iptv_core PRIVATE
