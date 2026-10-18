@@ -94,4 +94,39 @@ struct AudioConfig {
   int channels{0};
 };
 
+/**
+ * @brief Viewport coordinates and dimensions for rendering.
+ */
+struct ViewportRect {
+  int x{0};
+  int y{0};
+  int width{0};
+  int height{0};
+};
+
+/**
+ * @brief Pure helper to compute letterbox/pillarbox viewport preserving frame aspect ratio.
+ */
+inline ViewportRect calculateLetterboxViewport(int window_w, int window_h, int frame_w,
+                                              int frame_h) noexcept {
+  if (window_w <= 0 || window_h <= 0 || frame_w <= 0 || frame_h <= 0) {
+    return {0, 0, (window_w > 0 ? window_w : 0), (window_h > 0 ? window_h : 0)};
+  }
+
+  const double frame_aspect = static_cast<double>(frame_w) / static_cast<double>(frame_h);
+  const double window_aspect = static_cast<double>(window_w) / static_cast<double>(window_h);
+
+  if (window_aspect > frame_aspect) {
+    // Window is wider than frame -> pillarbox (black bars on left & right)
+    const int vp_w = static_cast<int>(static_cast<double>(window_h) * frame_aspect);
+    const int vp_x = (window_w - vp_w) / 2;
+    return {vp_x, 0, vp_w, window_h};
+  } else {
+    // Window is taller than frame -> letterbox (black bars on top & bottom)
+    const int vp_h = static_cast<int>(static_cast<double>(window_w) / frame_aspect);
+    const int vp_y = (window_h - vp_h) / 2;
+    return {0, vp_y, window_w, vp_h};
+  }
+}
+
 }  // namespace iptv::renderer
