@@ -58,9 +58,12 @@ class YuvTextureManager {
   int height() const noexcept { return height_; }
   bool isAllocated() const noexcept { return textures_[0] != 0; }
 
- private:
+  /**
+   * @brief Explicitly releases OpenGL texture handles while context is current.
+   */
   void release() noexcept;
 
+ private:
   unsigned int textures_[3]{0, 0, 0};
   int width_{0};
   int height_{0};
