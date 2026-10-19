@@ -49,7 +49,7 @@ TEST(SdlAudioRendererTest, RenderAudioFrameQueuesSamples) {
     }
 
     iptv::decoder::FrameTiming timing{1000, 20};
-    iptv::decoder::AudioFrameGeometry audio_geom{48000, 2, iptv::decoder::AudioFormat::Signed16};
+    iptv::decoder::AudioFrameGeometry audio_geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
     iptv::decoder::DecodedFrame frame(timing, audio_geom, std::vector<uint8_t>(4096, 0x12));
 
     EXPECT_NO_THROW(renderer.render(std::move(frame)));
