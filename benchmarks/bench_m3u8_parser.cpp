@@ -63,7 +63,7 @@ static void BM_ParseLargePlaylist(benchmark::State& state) {
 
     // Report allocations as a custom counter
     state.counters["Allocations"] =
-        benchmark::Counter(g_allocations.load(std::memory_order_relaxed),
+        benchmark::Counter(static_cast<double>(g_allocations.load(std::memory_order_relaxed)),
                            benchmark::Counter::kDefaults, benchmark::Counter::OneK::kIs1000);
   }
   // Measure Throughput in MB/s
