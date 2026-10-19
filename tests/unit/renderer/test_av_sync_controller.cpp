@@ -81,7 +81,8 @@ TEST(AVSyncControllerTest, ExtremeDiscontinuityTriggersResetHandling) {
 
   // Controller should not drop frame or panic audio ratio
   EXPECT_DOUBLE_EQ(controller.getAudioSpeedRatio(), 1.0);
-  EXPECT_FALSE(controller.shouldDropVideoFrame(500));
+  // Frame PTS with huge negative drift relative to audio clock (e.g. -1500ms < -1000ms threshold)
+  EXPECT_FALSE(controller.shouldDropVideoFrame(-500));
 }
 
 TEST(AVSyncControllerTest, ResetClearsClocks) {
