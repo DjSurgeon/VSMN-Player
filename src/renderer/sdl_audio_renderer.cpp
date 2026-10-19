@@ -1,8 +1,11 @@
 #include "iptv/renderer/sdl_audio_renderer.hpp"
+#include "iptv/renderer/audio_ring_buffer.hpp"
 
 #include <SDL2/SDL.h>
 
+#include <algorithm>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -17,8 +20,11 @@ class SdlAudioRenderer::Impl {
  public:
   SDL_AudioDeviceID device_id{0};
   SDL_AudioSpec obtained_spec{};
-  AudioRendererStats stats{};
-  bool is_playing{false};
+  std::unique_ptr<AudioRingBuffer<uint8_t>> ring_buffer;
+  std::atomic<bool> is_playing{false};
+  std::atomic<uint64_t> samples_played{0};
+  std::atomic<uint64_t> buffer_underruns{0};
+  std::atomic<uint64_t> frames_rendered{0};
   int requested_sample_rate{48000};
   int requested_channels{2};
 
@@ -27,13 +33,43 @@ class SdlAudioRenderer::Impl {
 
   void openDevice(int sample_rate, int channels);
   void closeDevice() noexcept;
+
+  static void audioCallback(void* userdata, Uint8* stream, int len);
 };
+
+void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int len) {
+  if (userdata == nullptr || stream == nullptr || len <= 0) {
+    return;
+  }
+
+  auto* impl = static_cast<Impl*>(userdata);
+  if (!impl->ring_buffer) {
+    std::fill_n(stream, len, 0);
+    return;
+  }
+
+  auto result = impl->ring_buffer->read(std::span<uint8_t>{stream, static_cast<size_t>(len)}, 0);
+
+  const int channels = impl->obtained_spec.channels > 0 ? impl->obtained_spec.channels : 2;
+  const size_t bytes_per_frame = static_cast<size_t>(channels) * sizeof(int16_t);
+  if (bytes_per_frame > 0 && result.samples_read > 0) {
+    impl->samples_played.fetch_add(result.samples_read / bytes_per_frame, std::memory_order_relaxed);
+  }
+
+  if (result.silence_samples > 0 && impl->is_playing.load(std::memory_order_relaxed)) {
+    impl->buffer_underruns.fetch_add(1, std::memory_order_relaxed);
+  }
+}
 
 void SdlAudioRenderer::Impl::closeDevice() noexcept {
   if (device_id != 0) {
+    SDL_PauseAudioDevice(device_id, 1);
     SDL_CloseAudioDevice(device_id);
     device_id = 0;
-    is_playing = false;
+    is_playing.store(false, std::memory_order_relaxed);
+  }
+  if (ring_buffer) {
+    ring_buffer->clear();
   }
 }
 
@@ -64,12 +100,18 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   requested_sample_rate = sample_rate;
   requested_channels = channels;
 
+  const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
+  // Buffer capacity: ~4 seconds at 48kHz (approx 768,000 bytes for stereo S16)
+  const size_t buffer_capacity_bytes = static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 4 * bytes_per_frame;
+  ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame, OverflowPolicy::DropOldest);
+
   SDL_AudioSpec desired{};
   desired.freq = sample_rate;
   desired.format = AUDIO_S16SYS;
   desired.channels = static_cast<Uint8>(channels);
   desired.samples = 2048;
-  desired.callback = nullptr;
+  desired.callback = audioCallback;
+  desired.userdata = this;
 
   device_id = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained_spec, 0);
   if (device_id == 0) {
@@ -99,36 +141,51 @@ void SdlAudioRenderer::initialize(int sample_rate, int channels) {
 }
 
 void SdlAudioRenderer::render(decoder::DecodedFrame frame) {
-  (void)frame;
+  if (!impl_ || impl_->device_id == 0 || !impl_->ring_buffer) {
+    return;
+  }
+
+  if (frame.media_type != decoder::MediaType::Audio || frame.data.empty()) {
+    return;
+  }
+
+  impl_->ring_buffer->write(std::span<const uint8_t>{frame.data});
+  impl_->frames_rendered.fetch_add(1, std::memory_order_relaxed);
 }
 
 void SdlAudioRenderer::play() {
   if (impl_ && impl_->device_id != 0) {
     SDL_PauseAudioDevice(impl_->device_id, 0);
-    impl_->is_playing = true;
+    impl_->is_playing.store(true, std::memory_order_relaxed);
   }
 }
 
 void SdlAudioRenderer::pause() {
   if (impl_ && impl_->device_id != 0) {
     SDL_PauseAudioDevice(impl_->device_id, 1);
-    impl_->is_playing = false;
+    impl_->is_playing.store(false, std::memory_order_relaxed);
   }
 }
 
 void SdlAudioRenderer::stop() {
   if (impl_ && impl_->device_id != 0) {
     SDL_PauseAudioDevice(impl_->device_id, 1);
-    SDL_ClearQueuedAudio(impl_->device_id);
-    impl_->is_playing = false;
+    if (impl_->ring_buffer) {
+      impl_->ring_buffer->clear();
+    }
+    impl_->is_playing.store(false, std::memory_order_relaxed);
   }
 }
 
 AudioRendererStats SdlAudioRenderer::getAudioStats() const {
-  if (impl_) {
-    return impl_->stats;
+  if (!impl_) {
+    return {};
   }
-  return {};
+
+  AudioRendererStats s{};
+  s.samples_played = impl_->samples_played.load(std::memory_order_relaxed);
+  s.buffer_underruns = impl_->buffer_underruns.load(std::memory_order_relaxed);
+  return s;
 }
 
 bool SdlAudioRenderer::isDeviceOpen() const noexcept {
