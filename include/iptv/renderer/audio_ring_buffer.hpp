@@ -96,6 +96,10 @@ class AudioRingBuffer {
     }
 
     std::unique_lock<std::mutex> lock(mutex_);
+    if (aborted_) {
+      std::fill(out_data.begin(), out_data.end(), silence_value);
+      return ReadResult{0, out_data.size()};
+    }
     if (capacity_elements_ == 0) {
       std::fill(out_data.begin(), out_data.end(), silence_value);
       return ReadResult{0, out_data.size()};
