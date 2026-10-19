@@ -67,6 +67,9 @@ class AudioRingBuffer {
         size_ -= actual_drop;
       }
     } else {
+      if (data.size() > capacity_elements_) {
+        return 0;
+      }
       cv_space_.wait(lock, [this, data]() -> bool {
         return aborted_ || (capacity_elements_ - size_) >= data.size();
       });

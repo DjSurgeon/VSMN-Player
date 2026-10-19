@@ -120,6 +120,10 @@ TEST(AudioRingBufferTest, BlockPolicy) {
 
   writer.join();
   EXPECT_TRUE(write_finished.load());
+
+  // Oversized write (larger than entire buffer capacity) returns 0 without deadlock
+  std::vector<int16_t> oversized(15, 7);
+  EXPECT_EQ(buffer.write(std::span<const int16_t>{oversized}), 0u);
 }
 
 TEST(AudioRingBufferTest, StressMultiThreaded) {
