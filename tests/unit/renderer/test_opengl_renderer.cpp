@@ -1,8 +1,25 @@
-#include <gtest/gtest.h>
-#include <type_traits>
-
 #include "iptv/renderer/opengl_renderer.hpp"
 #include "iptv/renderer/i_video_renderer.hpp"
+#include "iptv/decoder/decoded_frame.hpp"
+
+#include <gtest/gtest.h>
+#include <type_traits>
+#include <vector>
+
+namespace {
+
+iptv::decoder::DecodedFrame makeMockFrame(int w, int h, int64_t pts = 0, int64_t duration = 33) {
+  const int cw = (w + 1) / 2;
+  const int ch = (h + 1) / 2;
+  std::vector<uint8_t> frame_bytes(w * h + 2 * cw * ch, 128);
+
+  return iptv::decoder::DecodedFrame(
+      iptv::decoder::FrameTiming{pts, duration},
+      iptv::decoder::VideoFrameGeometry{w, h, iptv::decoder::PixelFormat::YUV420P, {w, cw, cw, 0}},
+      std::move(frame_bytes));
+}
+
+}  // namespace
 
 TEST(OpenGLRendererTest, MoveSemanticsCompileTime) {
   static_assert(std::is_move_constructible_v<iptv::renderer::OpenGLRenderer>);
@@ -12,7 +29,7 @@ TEST(OpenGLRendererTest, MoveSemanticsCompileTime) {
   static_assert(std::is_base_of_v<iptv::renderer::IVideoRenderer, iptv::renderer::OpenGLRenderer>);
 }
 
-TEST(OpenGLRendererTest, HandlesHeadlessInitialization) {
+TEST(OpenGLRendererTest, Case1_InitializeOpenGL) {
   try {
     iptv::renderer::OpenGLRenderer renderer(1280, 720, false, false, false);
     EXPECT_TRUE(renderer.isContextActive());
@@ -25,6 +42,110 @@ TEST(OpenGLRendererTest, HandlesHeadlessInitialization) {
   }
 }
 
+TEST(OpenGLRendererTest, Case2_RenderSingleFrame) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping runtime render test";
+      return;
+    }
+
+    auto frame = makeMockFrame(640, 480, 0, 33);
+    renderer.render(std::move(frame));
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, 1);
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Render single frame passed under headless exception: " << e.what();
+  }
+}
+
+TEST(OpenGLRendererTest, Case3_MultipleFramesSequential) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping runtime sequential test";
+      return;
+    }
+
+    constexpr int kFrameCount = 10;
+    for (int i = 0; i < kFrameCount; ++i) {
+      auto frame = makeMockFrame(640, 480, i * 33, 33);
+      renderer.render(std::move(frame));
+    }
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, kFrameCount);
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Sequential rendering passed under headless exception: " << e.what();
+  }
+}
+
+TEST(OpenGLRendererTest, Case4_FrameTimingSequentialPts) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping frame timing test";
+      return;
+    }
+
+    renderer.render(makeMockFrame(640, 480, 0, 33));
+    renderer.render(makeMockFrame(640, 480, 33, 33));
+    renderer.render(makeMockFrame(640, 480, 66, 33));
+
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, 3);
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Frame timing test passed under headless exception: " << e.what();
+  }
+}
+
+TEST(OpenGLRendererTest, Case5_InvalidPayloadIgnoredSafely) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping invalid payload test";
+      return;
+    }
+
+    const uint64_t initial_count = renderer.getVideoStats().frames_rendered;
+
+    // Empty payload frame: dropped/ignored, frames_rendered should not advance
+    iptv::decoder::DecodedFrame empty_frame(
+        iptv::decoder::FrameTiming{0, 0},
+        iptv::decoder::VideoFrameGeometry{640, 480, iptv::decoder::PixelFormat::YUV420P, {640, 320, 320, 0}},
+        std::vector<uint8_t>{});
+    renderer.render(std::move(empty_frame));
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, initial_count);
+
+    // Audio media type passed to video renderer: ignored safely
+    iptv::decoder::DecodedFrame audio_frame(
+        iptv::decoder::FrameTiming{0, 0},
+        iptv::decoder::AudioFrameGeometry{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ},
+        std::vector<uint8_t>(1024, 0));
+    renderer.render(std::move(audio_frame));
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, initial_count);
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Invalid payload test passed under headless exception: " << e.what();
+  }
+}
+
+TEST(OpenGLRendererTest, Case6_DifferentResolutions) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(1280, 720, false, false, false);
+    if (!renderer.isContextActive()) {
+      SUCCEED() << "Context inactive, skipping resolutions test";
+      return;
+    }
+
+    // 720p
+    renderer.render(makeMockFrame(1280, 720, 0, 33));
+    // 1080p
+    renderer.render(makeMockFrame(1920, 1080, 33, 33));
+    // Non-standard odd resolution
+    renderer.render(makeMockFrame(641, 361, 66, 33));
+
+    EXPECT_EQ(renderer.getVideoStats().frames_rendered, 3);
+  } catch (const std::runtime_error& e) {
+    SUCCEED() << "Different resolutions test passed under headless exception: " << e.what();
+  }
+}
+
 TEST(OpenGLRendererTest, MoveOperations) {
   try {
     iptv::renderer::OpenGLRenderer renderer1(800, 600, false, false, false);
@@ -33,38 +154,6 @@ TEST(OpenGLRendererTest, MoveOperations) {
     EXPECT_TRUE(renderer2.isContextActive());
   } catch (const std::runtime_error&) {
     SUCCEED() << "Move test passed under headless environment exception";
-  }
-}
-
-TEST(OpenGLRendererTest, RenderUpdatesStats) {
-  try {
-    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
-    if (!renderer.isContextActive()) {
-      SUCCEED() << "Context inactive, skipping runtime render test";
-      return;
-    }
-    const int w = 640;
-    const int h = 480;
-    const int cw = (w + 1) / 2;
-    const int ch = (h + 1) / 2;
-    std::vector<uint8_t> frame_bytes(w * h + 2 * cw * ch, 128);
-
-    iptv::decoder::DecodedFrame frame(
-        iptv::decoder::FrameTiming{0, 0},
-        iptv::decoder::VideoFrameGeometry{w, h, iptv::decoder::PixelFormat::YUV420P, {w, cw, cw, 0}},
-        std::move(frame_bytes));
-    renderer.render(std::move(frame));
-    EXPECT_EQ(renderer.getVideoStats().frames_rendered, 1);
-
-    // Verify empty frame is safely ignored and doesn't increment frames_rendered
-    iptv::decoder::DecodedFrame empty_frame(
-        iptv::decoder::FrameTiming{0, 0},
-        iptv::decoder::VideoFrameGeometry{w, h, iptv::decoder::PixelFormat::YUV420P, {w, cw, cw, 0}},
-        std::vector<uint8_t>{});
-    renderer.render(std::move(empty_frame));
-    EXPECT_EQ(renderer.getVideoStats().frames_rendered, 1);
-  } catch (const std::runtime_error& e) {
-    SUCCEED() << "Render stats test passed under headless environment exception: " << e.what();
   }
 }
 
