@@ -48,18 +48,15 @@ TEST(SdlAudioRendererTest, RenderAudioFrameQueuesSamples) {
       return;
     }
 
-    iptv::decoder::DecodedFrame frame{};
-    frame.media_type = iptv::decoder::MediaType::Audio;
-    frame.data = std::vector<uint8_t>(4096, 0x12);
-    frame.pts = 1000;
-    frame.duration = 20;
+    iptv::decoder::FrameTiming timing{1000, 20};
+    iptv::decoder::AudioFrameGeometry audio_geom{48000, 2, iptv::decoder::AudioFormat::Signed16};
+    iptv::decoder::DecodedFrame frame(timing, audio_geom, std::vector<uint8_t>(4096, 0x12));
 
     EXPECT_NO_THROW(renderer.render(std::move(frame)));
 
     // Ignore non-audio frame
-    iptv::decoder::DecodedFrame video_frame{};
-    video_frame.media_type = iptv::decoder::MediaType::Video;
-    video_frame.data = std::vector<uint8_t>(1024, 0x00);
+    iptv::decoder::VideoFrameGeometry video_geom{1920, 1080, iptv::decoder::PixelFormat::YUV420P, {1920, 960, 960, 0}};
+    iptv::decoder::DecodedFrame video_frame(timing, video_geom, std::vector<uint8_t>(1024, 0x00));
     EXPECT_NO_THROW(renderer.render(std::move(video_frame)));
   } catch (const std::runtime_error& e) {
     SUCCEED() << "Handled headless audio device exception: " << e.what();
