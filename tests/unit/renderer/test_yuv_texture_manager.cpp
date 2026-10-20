@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+
 #include <type_traits>
 #include <vector>
 
@@ -60,7 +61,8 @@ TEST(YuvTextureManagerTest, UploadDecodedFrameAndBind) {
 
     iptv::decoder::DecodedFrame frame(
         iptv::decoder::FrameTiming{0, 0},
-        iptv::decoder::VideoFrameGeometry{w, h, iptv::decoder::PixelFormat::YUV420P, {w, cw, cw, 0}},
+        iptv::decoder::VideoFrameGeometry{
+            w, h, iptv::decoder::PixelFormat::YUV420P, {w, cw, cw, 0}},
         std::move(frame_bytes));
 
     EXPECT_NO_THROW(manager.upload(frame));

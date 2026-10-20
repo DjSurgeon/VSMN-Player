@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+
 #include <type_traits>
 
 #include "iptv/renderer/opengl_renderer.hpp"
@@ -19,7 +20,7 @@ TEST(ShaderProgramTest, CompilesAndLinksYuvShaders) {
       return;
     }
     iptv::renderer::ShaderProgram program(iptv::renderer::kYuvVertexShader,
-                                         iptv::renderer::kYuvFragmentShader);
+                                          iptv::renderer::kYuvFragmentShader);
     EXPECT_NE(program.id(), 0u);
     program.use();
     program.setUniform("texture_y", 0);
@@ -37,10 +38,12 @@ TEST(ShaderProgramTest, ThrowsOnInvalidVertexShader) {
       SUCCEED() << "Context inactive, skipping runtime GL call";
       return;
     }
-    EXPECT_THROW({
-      iptv::renderer::ShaderProgram program("invalid vertex shader source code",
-                                           iptv::renderer::kYuvFragmentShader);
-    }, std::runtime_error);
+    EXPECT_THROW(
+        {
+          iptv::renderer::ShaderProgram program("invalid vertex shader source code",
+                                                iptv::renderer::kYuvFragmentShader);
+        },
+        std::runtime_error);
   } catch (const std::runtime_error& e) {
     SUCCEED() << "Handled headless GL context exception: " << e.what();
   }
@@ -54,7 +57,7 @@ TEST(ShaderProgramTest, MoveTransfersProgramOwnership) {
       return;
     }
     iptv::renderer::ShaderProgram program1(iptv::renderer::kYuvVertexShader,
-                                          iptv::renderer::kYuvFragmentShader);
+                                           iptv::renderer::kYuvFragmentShader);
     unsigned int orig_id = program1.id();
     EXPECT_NE(orig_id, 0u);
 

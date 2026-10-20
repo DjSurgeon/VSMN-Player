@@ -1,16 +1,17 @@
 #include "iptv/renderer/opengl_renderer.hpp"
-#include "iptv/renderer/shader_program.hpp"
-#include "iptv/renderer/yuv_texture_manager.hpp"
-#include <iostream>
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
 #include <atomic>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <utility>
+
+#include "iptv/renderer/shader_program.hpp"
+#include "iptv/renderer/yuv_texture_manager.hpp"
 
 static void checkOpenGLError(const char* operation) noexcept {
   GLenum err;
@@ -26,21 +27,21 @@ static std::atomic<int> s_glfw_ref_count{0};
 static std::mutex s_glfw_mutex;
 
 class OpenGLRenderer::Impl {
-  public:
-   int width{1920};
-   int height{1080};
-   bool vsync{true};
-   bool is_context_active{false};
-   GLFWwindow* window{nullptr};
-   VideoRendererStats stats{};
+ public:
+  int width{1920};
+  int height{1080};
+  bool vsync{true};
+  bool is_context_active{false};
+  GLFWwindow* window{nullptr};
+  VideoRendererStats stats{};
 
-   std::unique_ptr<ShaderProgram> shader_program;
-   YuvTextureManager texture_manager;
-   GLuint vao{0};
-   GLuint vbo{0};
+  std::unique_ptr<ShaderProgram> shader_program;
+  YuvTextureManager texture_manager;
+  GLuint vao{0};
+  GLuint vbo{0};
 
-   Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible);
-   ~Impl();
+  Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible);
+  ~Impl();
 };
 
 OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bool visible)
@@ -100,14 +101,9 @@ OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bo
   shader_program = std::make_unique<ShaderProgram>(kYuvVertexShader, kYuvFragmentShader);
 
   const float quad_vertices[] = {
-      -1.0f,  1.0f,     0.0f, 0.0f,
-      -1.0f, -1.0f,     0.0f, 1.0f,
-       1.0f, -1.0f,     1.0f, 1.0f,
+      -1.0f, 1.0f, 0.0f, 0.0f, -1.0f, -1.0f, 0.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f,
 
-      -1.0f,  1.0f,     0.0f, 0.0f,
-       1.0f, -1.0f,     1.0f, 1.0f,
-       1.0f,  1.0f,     1.0f, 0.0f
-  };
+      -1.0f, 1.0f, 0.0f, 0.0f, 1.0f,  -1.0f, 1.0f, 1.0f, 1.0f, 1.0f,  1.0f, 0.0f};
   glGenVertexArrays(1, &vao);
   glGenBuffers(1, &vbo);
   glBindVertexArray(vao);
@@ -118,7 +114,8 @@ OpenGLRenderer::Impl::Impl(int w, int h, bool fullscreen, bool vsync_enabled, bo
   glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
 
   glEnableVertexAttribArray(1);
-  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                        reinterpret_cast<void*>(2 * sizeof(float)));
 
   glBindBuffer(GL_ARRAY_BUFFER, 0);
   glBindVertexArray(0);
@@ -169,8 +166,8 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   if (!impl_ || !impl_->is_context_active || !impl_->window) {
     return;
   }
-  if (frame.media_type != decoder::MediaType::Video || frame.data.empty() ||
-      frame.width <= 0 || frame.height <= 0 || impl_->width <= 0 || impl_->height <= 0) {
+  if (frame.media_type != decoder::MediaType::Video || frame.data.empty() || frame.width <= 0 ||
+      frame.height <= 0 || impl_->width <= 0 || impl_->height <= 0) {
     return;
   }
 
@@ -183,7 +180,8 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   glClear(GL_COLOR_BUFFER_BIT);
 
   // Calculate letterbox/pillarbox viewport for video aspect ratio
-  const auto vp = calculateLetterboxViewport(impl_->width, impl_->height, frame.width, frame.height);
+  const auto vp =
+      calculateLetterboxViewport(impl_->width, impl_->height, frame.width, frame.height);
   glViewport(vp.x, vp.y, vp.width, vp.height);
 
   impl_->texture_manager.upload(frame);

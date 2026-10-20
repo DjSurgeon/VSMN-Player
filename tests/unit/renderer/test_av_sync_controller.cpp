@@ -1,10 +1,10 @@
-#include "iptv/renderer/av_sync_controller.hpp"
-
 #include <gtest/gtest.h>
 
 #include <atomic>
 #include <thread>
 #include <vector>
+
+#include "iptv/renderer/av_sync_controller.hpp"
 
 using namespace iptv::renderer;
 
@@ -82,7 +82,8 @@ TEST(AVSyncControllerTest, Case6_SyncRecoveryAndConvergence) {
   int steps = 0;
   while (controller.calculateSyncErrorMs() > 50 && steps < 500) {
     video_clock += 20;
-    // Audio plays faster at 1.05x -> advances 21ms per 20ms video step (net convergence: 1ms per step)
+    // Audio plays faster at 1.05x -> advances 21ms per 20ms video step (net convergence: 1ms per
+    // step)
     audio_clock += static_cast<int64_t>(20.0 * speed_ratio);
     controller.updateVideoPts(video_clock);
     controller.updateAudioPts(audio_clock);

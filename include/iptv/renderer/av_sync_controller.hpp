@@ -145,10 +145,12 @@ class AVSyncController {
    * @throws Nothing.
    */
   int64_t calculateSyncErrorMs() const noexcept {
-    if (!has_video_.load(std::memory_order_acquire) || !has_audio_.load(std::memory_order_acquire)) {
+    if (!has_video_.load(std::memory_order_acquire) ||
+        !has_audio_.load(std::memory_order_acquire)) {
       return 0;
     }
-    return video_pts_ms_.load(std::memory_order_acquire) - audio_pts_ms_.load(std::memory_order_acquire);
+    return video_pts_ms_.load(std::memory_order_acquire) -
+           audio_pts_ms_.load(std::memory_order_acquire);
   }
 
   /**
@@ -158,7 +160,8 @@ class AVSyncController {
    * @note Applies hysteresis and discontinuity handling.
    */
   double getAudioSpeedRatio() noexcept {
-    if (!has_video_.load(std::memory_order_acquire) || !has_audio_.load(std::memory_order_acquire)) {
+    if (!has_video_.load(std::memory_order_acquire) ||
+        !has_audio_.load(std::memory_order_acquire)) {
       return 1.0;
     }
 
@@ -242,7 +245,8 @@ class AVSyncController {
    * @note Returns true if either video or audio PTS has not yet been received.
    */
   bool isSynchronized() const noexcept {
-    if (!has_video_.load(std::memory_order_acquire) || !has_audio_.load(std::memory_order_acquire)) {
+    if (!has_video_.load(std::memory_order_acquire) ||
+        !has_audio_.load(std::memory_order_acquire)) {
       return true;
     }
     return std::abs(calculateSyncErrorMs()) <= tolerance_ms_;

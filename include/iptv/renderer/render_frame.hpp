@@ -1,8 +1,8 @@
 /**
  * @file render_frame.hpp
  * @brief Header defining render frame structures for video and audio frames in the IPTV renderer.
- * @details This module provides move-only structs representing video and audio frames ready for presentation,
- *          encapsulating GPU texture references, timing information, and audio sample buffers.
+ * @details This module provides move-only structs representing video and audio frames ready for
+ * presentation, encapsulating GPU texture references, timing information, and audio sample buffers.
  */
 #pragma once
 
@@ -56,13 +56,15 @@ struct RenderFrame {
    * @param [in] other [in] Source RenderFrame (copy construction is deleted).
    * @return None.
    * @throws No exceptions.
-   * @note Copy construction is deleted to enforce zero-copy semantics across the rendering pipeline.
+   * @note Copy construction is deleted to enforce zero-copy semantics across the rendering
+   * pipeline.
    */
   RenderFrame(const RenderFrame&) = delete;
   /**
    * @brief Copy assignment operator. Deleted to enforce move-only semantics.
    * @param [in] other [in] Source RenderFrame (copy assignment is deleted).
-   * @return RenderFrame& Reference to this RenderFrame after assignment (not returned due to deletion).
+   * @return RenderFrame& Reference to this RenderFrame after assignment (not returned due to
+   * deletion).
    * @throws No exceptions.
    * @note Copy assignment is deleted to prevent accidental duplication of GPU resources.
    */
@@ -72,7 +74,8 @@ struct RenderFrame {
    * @param [in] other [in] Source RenderFrame to move from. Must not be used after the move.
    * @return None.
    * @throws No exceptions thrown (noexcept).
-   * @note Member variables of @p other are reset to default values after the move. The moved-from object is in a valid but unspecified state.
+   * @note Member variables of @p other are reset to default values after the move. The moved-from
+   * object is in a valid but unspecified state.
    */
   RenderFrame(RenderFrame&& other) noexcept {
     texture_id = other.texture_id;
@@ -88,11 +91,13 @@ struct RenderFrame {
     other.presentation_deadline_us = 0;
   }
   /**
-   * @brief Move assignment operator. Transfers ownership of GPU resources and frame data from @p other.
+   * @brief Move assignment operator. Transfers ownership of GPU resources and frame data from @p
+   * other.
    * @param [in] other [in] Source RenderFrame to move assign from. Self-assignment is checked.
    * @return RenderFrame& Reference to this RenderFrame after assignment.
    * @throws No exceptions thrown (noexcept).
-   * @note Self-assignment is checked (@c this != &other) to avoid self-destruction. Member variables of @p other are reset to default values.
+   * @note Self-assignment is checked (@c this != &other) to avoid self-destruction. Member
+   * variables of @p other are reset to default values.
    */
   RenderFrame& operator=(RenderFrame&& other) noexcept {
     if (this != &other) {
@@ -156,7 +161,8 @@ struct AudioRenderFrame {
   /**
    * @brief Copy assignment operator. Deleted to enforce move-only semantics.
    * @param [in] other [in] Source AudioRenderFrame (copy assignment is deleted).
-   * @return AudioRenderFrame& Reference to this AudioRenderFrame after assignment (not returned due to deletion).
+   * @return AudioRenderFrame& Reference to this AudioRenderFrame after assignment (not returned due
+   * to deletion).
    * @throws No exceptions.
    * @note Copy assignment is deleted to prevent accidental duplication of audio buffer data.
    */
@@ -166,7 +172,8 @@ struct AudioRenderFrame {
    * @param [in] other [in] Source AudioRenderFrame to move from. Must not be used after the move.
    * @return None.
    * @throws No exceptions thrown (noexcept).
-   * @note Member variables of @p other are reset to default values after the move. The audio_buffer is transferred without allocation when the source vector's capacity is consumed.
+   * @note Member variables of @p other are reset to default values after the move. The audio_buffer
+   * is transferred without allocation when the source vector's capacity is consumed.
    */
   AudioRenderFrame(AudioRenderFrame&& other) noexcept {
     audio_buffer = std::move(other.audio_buffer);
@@ -180,11 +187,14 @@ struct AudioRenderFrame {
     other.samples_count = 0;
   }
   /**
-   * @brief Move assignment operator. Transfers ownership of audio buffer and frame data from @p other.
+   * @brief Move assignment operator. Transfers ownership of audio buffer and frame data from @p
+   * other.
    * @param [in] other [in] Source AudioRenderFrame to move assign from. Self-assignment is checked.
    * @return AudioRenderFrame& Reference to this AudioRenderFrame after assignment.
    * @throws No exceptions thrown (noexcept).
-   * @note Self-assignment is checked (@c this != &other) to avoid self-destruction. The audio_buffer is transferred on move without allocation when the source vector's capacity is consumed.
+   * @note Self-assignment is checked (@c this != &other) to avoid self-destruction. The
+   * audio_buffer is transferred on move without allocation when the source vector's capacity is
+   * consumed.
    */
   AudioRenderFrame& operator=(AudioRenderFrame&& other) noexcept {
     if (this != &other) {

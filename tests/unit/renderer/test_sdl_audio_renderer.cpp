@@ -1,18 +1,18 @@
-#include "iptv/renderer/sdl_audio_renderer.hpp"
-#include "iptv/renderer/i_audio_renderer.hpp"
-#include "iptv/decoder/decoded_frame.hpp"
-
+#include <SDL2/SDL.h>
 #include <gtest/gtest.h>
 
 #include <cstdlib>
 #include <type_traits>
 #include <vector>
 
-#include <SDL2/SDL.h>
+#include "iptv/decoder/decoded_frame.hpp"
+#include "iptv/renderer/i_audio_renderer.hpp"
+#include "iptv/renderer/sdl_audio_renderer.hpp"
 
 namespace {
 
-iptv::decoder::DecodedFrame makeAudioFrame(int64_t pts = 0, int64_t duration = 20, size_t bytes = 4096) {
+iptv::decoder::DecodedFrame makeAudioFrame(int64_t pts = 0, int64_t duration = 20,
+                                           size_t bytes = 4096) {
   iptv::decoder::FrameTiming timing{pts, duration};
   iptv::decoder::AudioFrameGeometry audio_geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
   std::vector<uint8_t> data(bytes, 0x12);
@@ -26,7 +26,8 @@ TEST(SdlAudioRendererTest, MoveOnlyCompileTimeTraits) {
   static_assert(std::is_move_assignable_v<iptv::renderer::SdlAudioRenderer>);
   static_assert(!std::is_copy_constructible_v<iptv::renderer::SdlAudioRenderer>);
   static_assert(!std::is_copy_assignable_v<iptv::renderer::SdlAudioRenderer>);
-  static_assert(std::is_base_of_v<iptv::renderer::IAudioRenderer, iptv::renderer::SdlAudioRenderer>);
+  static_assert(
+      std::is_base_of_v<iptv::renderer::IAudioRenderer, iptv::renderer::SdlAudioRenderer>);
 }
 
 TEST(SdlAudioRendererTest, Case1_InitializeAudioDevice) {
@@ -106,7 +107,8 @@ TEST(SdlAudioRendererTest, Case5_UnderrunHandling) {
 
     // Empty frame should be safely ignored
     iptv::decoder::FrameTiming timing{0, 20};
-    iptv::decoder::AudioFrameGeometry audio_geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
+    iptv::decoder::AudioFrameGeometry audio_geom{48000, 2,
+                                                 iptv::decoder::AudioFormat::PCM_S16_48KHZ};
     iptv::decoder::DecodedFrame empty_frame(timing, audio_geom, std::vector<uint8_t>{});
     EXPECT_NO_THROW(renderer.render(std::move(empty_frame)));
   } catch (const std::runtime_error& e) {

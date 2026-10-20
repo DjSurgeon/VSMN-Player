@@ -1,5 +1,4 @@
 #include "iptv/renderer/sdl_audio_renderer.hpp"
-#include "iptv/renderer/audio_ring_buffer.hpp"
 
 #include <SDL2/SDL.h>
 
@@ -10,6 +9,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "iptv/renderer/audio_ring_buffer.hpp"
 
 namespace iptv::renderer {
 
@@ -53,7 +54,8 @@ void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int le
   const int channels = impl->obtained_spec.channels > 0 ? impl->obtained_spec.channels : 2;
   const size_t bytes_per_frame = static_cast<size_t>(channels) * sizeof(int16_t);
   if (bytes_per_frame > 0 && result.samples_read > 0) {
-    impl->samples_played.fetch_add(result.samples_read / bytes_per_frame, std::memory_order_relaxed);
+    impl->samples_played.fetch_add(result.samples_read / bytes_per_frame,
+                                   std::memory_order_relaxed);
   }
 
   if (result.silence_samples > 0 && impl->is_playing.load(std::memory_order_relaxed)) {
@@ -102,8 +104,10 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
 
   const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
   // Buffer capacity: ~4 seconds at 48kHz (approx 768,000 bytes for stereo S16)
-  const size_t buffer_capacity_bytes = static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 4 * bytes_per_frame;
-  ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame, OverflowPolicy::DropOldest);
+  const size_t buffer_capacity_bytes =
+      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 4 * bytes_per_frame;
+  ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame,
+                                                           OverflowPolicy::DropOldest);
 
   SDL_AudioSpec desired{};
   desired.freq = sample_rate;
@@ -188,13 +192,9 @@ AudioRendererStats SdlAudioRenderer::getAudioStats() const {
   return s;
 }
 
-bool SdlAudioRenderer::isDeviceOpen() const noexcept {
-  return impl_ && impl_->device_id != 0;
-}
+bool SdlAudioRenderer::isDeviceOpen() const noexcept { return impl_ && impl_->device_id != 0; }
 
-int SdlAudioRenderer::sampleRate() const noexcept {
-  return impl_ ? impl_->obtained_spec.freq : 0;
-}
+int SdlAudioRenderer::sampleRate() const noexcept { return impl_ ? impl_->obtained_spec.freq : 0; }
 
 int SdlAudioRenderer::channels() const noexcept {
   return impl_ ? impl_->obtained_spec.channels : 0;

@@ -1,10 +1,11 @@
-#include "iptv/renderer/opengl_renderer.hpp"
-#include "iptv/renderer/i_video_renderer.hpp"
-#include "iptv/decoder/decoded_frame.hpp"
-
 #include <gtest/gtest.h>
+
 #include <type_traits>
 #include <vector>
+
+#include "iptv/decoder/decoded_frame.hpp"
+#include "iptv/renderer/i_video_renderer.hpp"
+#include "iptv/renderer/opengl_renderer.hpp"
 
 namespace {
 
@@ -108,7 +109,8 @@ TEST(OpenGLRendererTest, Case5_InvalidPayloadIgnoredSafely) {
     // Empty payload frame: dropped/ignored, frames_rendered should not advance
     iptv::decoder::DecodedFrame empty_frame(
         iptv::decoder::FrameTiming{0, 0},
-        iptv::decoder::VideoFrameGeometry{640, 480, iptv::decoder::PixelFormat::YUV420P, {640, 320, 320, 0}},
+        iptv::decoder::VideoFrameGeometry{
+            640, 480, iptv::decoder::PixelFormat::YUV420P, {640, 320, 320, 0}},
         std::vector<uint8_t>{});
     renderer.render(std::move(empty_frame));
     EXPECT_EQ(renderer.getVideoStats().frames_rendered, initial_count);

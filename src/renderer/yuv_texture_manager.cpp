@@ -1,5 +1,7 @@
 #include "iptv/renderer/yuv_texture_manager.hpp"
+
 #include <GL/glew.h>
+
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
@@ -8,9 +10,7 @@ namespace iptv::renderer {
 
 YuvTextureManager::YuvTextureManager() = default;
 
-YuvTextureManager::~YuvTextureManager() {
-  release();
-}
+YuvTextureManager::~YuvTextureManager() { release(); }
 
 void YuvTextureManager::release() noexcept {
   if (textures_[0] != 0 || textures_[1] != 0 || textures_[2] != 0) {
@@ -138,7 +138,8 @@ void YuvTextureManager::upload(const decoder::DecodedFrame& frame) {
 }
 
 void YuvTextureManager::bind(unsigned int base_unit) const noexcept {
-  if (!isAllocated()) return;
+  if (!isAllocated())
+    return;
   glActiveTexture(GL_TEXTURE0 + base_unit);
   glBindTexture(GL_TEXTURE_2D, textures_[0]);
   glActiveTexture(GL_TEXTURE0 + base_unit + 1);

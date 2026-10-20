@@ -1,5 +1,3 @@
-#include "iptv/renderer/audio_ring_buffer.hpp"
-
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -8,6 +6,8 @@
 #include <span>
 #include <thread>
 #include <vector>
+
+#include "iptv/renderer/audio_ring_buffer.hpp"
 
 using namespace iptv::renderer;
 

@@ -1,9 +1,11 @@
 #include "iptv/renderer/shader_program.hpp"
+
 #include <GL/glew.h>
+
 #include <stdexcept>
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 static GLuint compileShader(GLenum type, std::string_view source) {
   GLuint shader = glCreateShader(type);
@@ -30,8 +32,7 @@ static GLuint compileShader(GLenum type, std::string_view source) {
 
 namespace iptv::renderer {
 
-ShaderProgram::ShaderProgram(std::string_view vertex_src, std::string_view fragment_src)
-    : id_{0} {
+ShaderProgram::ShaderProgram(std::string_view vertex_src, std::string_view fragment_src) : id_{0} {
   GLuint vs = compileShader(GL_VERTEX_SHADER, vertex_src);
   try {
     GLuint fs = compileShader(GL_FRAGMENT_SHADER, fragment_src);
@@ -80,9 +81,7 @@ ShaderProgram::~ShaderProgram() {
   }
 }
 
-ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept : id_{other.id_} {
-  other.id_ = 0;
-}
+ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept : id_{other.id_} { other.id_ = 0; }
 
 ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
   if (this != &other) {
