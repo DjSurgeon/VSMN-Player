@@ -1,3 +1,11 @@
+/**
+ * @file i_audio_renderer.hpp
+ * @brief Pure virtual interface for audio rendering.
+ *
+ * Audio/audio API-agnostic interface that handles audio frame playback.
+ * Implementations are responsible for converting decoded audio frames to
+ * the target audio subsystem's native format.
+ */
 #pragma once
 
 #include "iptv/decoder/decoded_frame.hpp"
@@ -6,34 +14,42 @@
 namespace iptv::renderer {
 
 /**
+ * @class IAudioRenderer
  * @brief Pure virtual interface for audio rendering.
- *
- * Audio/audio API-agnostic interface that handles audio frame playback.
+ * @details Audio/audio API-agnostic interface that handles audio frame playback.
  * Implementations are responsible for converting decoded audio frames to
  * the target audio subsystem's native format.
  */
 class IAudioRenderer {
  public:
   IAudioRenderer() = default;
+  /**
+   * @brief Default virtual destructor.
+   */
   virtual ~IAudioRenderer() = default;
 
   IAudioRenderer(const IAudioRenderer&) = delete;
+  /**
+   * @brief Copy constructor is deleted.
+   */
   IAudioRenderer& operator=(const IAudioRenderer&) = delete;
   IAudioRenderer(IAudioRenderer&&) = default;
+  /**
+   * @brief Move constructor is defaulted.
+   */
   IAudioRenderer& operator=(IAudioRenderer&&) = default;
 
   /**
    * @brief Initialize the audio renderer with target sample rate and channel count.
-   * @param sample_rate Target sample rate in Hz.
-   * @param channels Target channel count.
+   * @param [in] sample_rate Target sample rate in Hz.
+   * @param [in] channels Target channel count.
    */
   virtual void initialize(int sample_rate, int channels) = 0;
 
   /**
    * @brief Render a decoded audio frame for playback.
-   * @param frame Decoded frame to render, consumed by move for zero-copy semantics.
-   *
-   * The frame is consumed via move semantics; after this call the frame's
+   * @param [in] frame Decoded frame to render, consumed by move for zero-copy semantics.
+   * @note The frame is consumed via move semantics; after this call the frame's
    * data has been transferred to the renderer and the caller must not access
    * the moved-from frame.
    */

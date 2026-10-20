@@ -1,3 +1,10 @@
+/**
+ * @file pts_frame_buffer.hpp
+ * @brief Header for the PTS-ordered frame buffer used in the IPTV renderer module.
+ *        Provides a thread-safe bounded-capacity queue for decoded frames ordered
+ *        by presentation timestamp (PTS) with 33-bit wrap-around handling and
+ *        FIFO tie-breaking via sequence numbers.
+ */
 #pragma once
 
 #include <condition_variable>
@@ -15,6 +22,11 @@ namespace iptv::renderer {
  *
  * Holds a decoded frame and its associated sequence number for priority
  * queue ordering based on PTS with FIFO tie-breaking.
+ *
+ * @details This struct pairs a decoded frame with its sequence number,
+ *          enabling the PtComparator to order frames by presentation timestamp
+ *          while ensuring FIFO stability for identical PTS values through
+ *          sequential ordering.
  */
 struct QueueItem {
   iptv::decoder::DecodedFrame frame;
@@ -26,7 +38,17 @@ struct QueueItem {
  *
  * Handles 33-bit PTS wrap-around using a threshold. For identical PTS values,
  * sequence numbers ensure FIFO stability. Used as the priority queue comparator
- * for `PtsFrameBuffer`.
+ * for PtsFrameBuffer.
+ *
+ * @details The comparator implements a min-heap ordering based on presentation
+ *          timestamps. It accounts for 33-bit PTS wrap-around by using a wrap
+ *          threshold. When PTS values are within the threshold of each other,
+ *          the comparator falls back to sequence number comparison to maintain
+ *          FIFO ordering for frames with the same PTS.
+ *
+ * @note The wrap threshold @c kWrapThreshold is set to (1LL << 32) * 100 / 9
+ *       microseconds, which corresponds to half the range of a 33-bit PTS at
+ *       90kHz sampling, preventing false wrap-around detection.
  */
 struct PtsComparator {
   // Wrap threshold for 33-bit PTS in microseconds.
@@ -60,43 +82,106 @@ struct PtsComparator {
  * Thread-safe bounded-capacity queue that stores decoded frames ordered by
  * presentation timestamp (PTS). Uses a min-heap priority queue with 33-bit
  * PTS wrap-around handling and FIFO tie-breaking via sequence numbers.
+ *
+ * @note This class is non-copyable and non-movable. All operations are
+ *       thread-safe and will block until capacity is available or the buffer
+ *       is aborted.
  */
 class PtsFrameBuffer {
  public:
+  /**
+   * @brief Constructs a PtsFrameBuffer with the specified maximum capacity.
+   * @param [in] max_capacity Maximum number of frames the buffer can hold.
+   * @throws Nothing.
+   * @note The buffer is initially empty and not aborted.
+   */
   explicit PtsFrameBuffer(std::size_t max_capacity);
 
+  /**
+   * @brief Deleted copy constructor to prevent copying of the buffer.
+   */
   PtsFrameBuffer(const PtsFrameBuffer&) = delete;
+  /**
+   * @brief Deleted copy assignment operator to prevent copying of the buffer.
+   * @return Reference to this, deleted.
+   */
   PtsFrameBuffer& operator=(const PtsFrameBuffer&) = delete;
+  /**
+   * @brief Deleted move constructor to prevent moving of the buffer.
+   */
   PtsFrameBuffer(PtsFrameBuffer&&) = delete;
+  /**
+   * @brief Deleted move assignment operator to prevent moving of the buffer.
+   * @return Reference to this, deleted.
+   */
   PtsFrameBuffer& operator=(PtsFrameBuffer&&) = delete;
+  /**
+   * @brief Destructs the PtsFrameBuffer.
+   * @note Any remaining frames in the buffer are lost.
+   */
   ~PtsFrameBuffer() = default;
 
   /**
    * @brief Blocks if full until space is available or aborted.
-   * @return true if the frame was successfully pushed, false if aborted.
+   * @param [in] frame The decoded frame to push into the buffer.
+   * @return true if the frame was successfully pushed, false if the buffer was aborted.
+   * @return false if the buffer was aborted and the frame was not pushed.
+   * @throws Nothing.
+   * @note The calling thread blocks on the cv_full condition variable.
    */
   bool push(iptv::decoder::DecodedFrame frame);
 
   /**
    * @brief Blocks if empty until frame is available or aborted.
-   * @return The decoded frame if available, or std::nullopt if aborted.
+   * @return The decoded frame if available, or std::nullopt if the buffer was aborted.
+   * @return std::nullopt if the buffer is aborted or empty aborted state.
+   * @throws Nothing.
+   * @note The calling thread blocks on the cv_empty condition variable.
    */
   std::optional<iptv::decoder::DecodedFrame> pop();
 
   /**
    * @brief Wakes all blocked threads and sets abort flag.
    * All pending operations will complete with std::nullopt or aborted state.
+   * @throws Nothing.
+   * @note After this call, push() will return false and pop() will return std::nullopt.
    */
   void abort();
 
  private:
+  /**
+   * @brief Maximum capacity of the frame buffer.
+   */
   std::size_t max_capacity_;
+
+  /**
+   * @brief Next sequence number to assign to incoming frames.
+   */
   uint64_t next_seq_num_{0};
+
+  /**
+   * @brief Flag indicating whether the buffer has been aborted.
+   */
   bool aborted_{false};
 
+  /**
+   * @brief Internal queue storing framed items ordered by PTS.
+   */
   std::vector<QueueItem> queue_;
+
+  /**
+   * @brief Mutex for synchronizing access to the buffer.
+   */
   std::mutex mutex_;
+
+  /**
+   * @brief Condition variable notified when the buffer is not full.
+   */
   std::condition_variable cv_empty_;
+
+  /**
+   * @brief Condition variable notified when the buffer has space available.
+   */
   std::condition_variable cv_full_;
 };
 

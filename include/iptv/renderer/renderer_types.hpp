@@ -1,3 +1,8 @@
+/**
+ * @file renderer_types.hpp
+ * @brief Header file containing renderer type definitions, statistics structures,
+ * and utility functions for the IPTV rendering pipeline.
+ */
 #pragma once
 
 #include <cstdint>
@@ -5,10 +10,9 @@
 namespace iptv::renderer {
 
 /**
- * @brief Texture format enumeration.
- *
- * GPU-agnostic texture formats used across the rendering pipeline.
- * Maps to common Vulkan/DirectX/OpenGL formats without tying to any
+ * @enum TextureFormat
+ * @brief GPU-agnostic texture formats used across the rendering pipeline.
+ * @details Maps to common Vulkan/DirectX/OpenGL formats without tying to any
  * specific API.
  */
 enum class TextureFormat : uint8_t {
@@ -106,9 +110,18 @@ struct ViewportRect {
 
 /**
  * @brief Pure helper to compute letterbox/pillarbox viewport preserving frame aspect ratio.
+ *
+ * @param [in] window_w  Width of the window in pixels.
+ * @param [in] window_h  Height of the window in pixels.
+ * @param [in] frame_w   Width of the frame in pixels.
+ * @param [in] frame_h   Height of the frame in pixels.
+ * @return ViewportRect  Computed viewport rectangle with letterbox/pillarbox bars.
+ * @note Handles edge cases where dimensions are non-positive by returning a zero-sized
+ *       viewport or clamped values. Uses floating-point aspect ratio comparison to decide
+ *       between pillarbox and letterbox orientation.
  */
 inline ViewportRect calculateLetterboxViewport(int window_w, int window_h, int frame_w,
-                                              int frame_h) noexcept {
+                                               int frame_h) noexcept {
   if (window_w <= 0 || window_h <= 0 || frame_w <= 0 || frame_h <= 0) {
     return {0, 0, (window_w > 0 ? window_w : 0), (window_h > 0 ? window_h : 0)};
   }
