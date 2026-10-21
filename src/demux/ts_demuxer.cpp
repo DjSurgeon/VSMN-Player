@@ -74,6 +74,7 @@ namespace iptv::demux {
 
 std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
                                             int* video_stream_index, int* audio_stream_index) {
+  av_log_set_level(AV_LOG_ERROR);
   if (video_stream_index)
     *video_stream_index = -1;
   if (audio_stream_index)
@@ -118,9 +119,11 @@ std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
   // Find video/audio stream indices
   for (unsigned int i = 0; i < fmt_ctx->nb_streams; ++i) {
     AVStream* stream = fmt_ctx->streams[i];
-    if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && video_stream_index) {
+    if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && video_stream_index &&
+        *video_stream_index == -1) {
       *video_stream_index = static_cast<int>(i);
-    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && audio_stream_index) {
+    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && audio_stream_index &&
+               *audio_stream_index == -1) {
       *audio_stream_index = static_cast<int>(i);
     }
   }

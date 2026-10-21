@@ -1,3 +1,6 @@
+extern "C" {
+#include <libavutil/log.h>
+}
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -12,6 +15,7 @@
 #include <vector>
 
 #include "iptv/decoder/decoded_frame.hpp"
+#include "iptv/decoder/decoder_error.hpp"
 #include "iptv/decoder/ffmpeg_audio_decoder.hpp"
 #include "iptv/decoder/ffmpeg_decoder.hpp"
 #include "iptv/demux/ts_demuxer.hpp"
@@ -76,6 +80,7 @@ CliArgs parseArgs(int argc, char* argv[]) {
 }
 
 int main(int argc, char* argv[]) {
+  av_log_set_level(AV_LOG_QUIET);
   std::signal(SIGINT, signalHandler);
   std::signal(SIGTERM, signalHandler);
 
@@ -141,23 +146,31 @@ int main(int argc, char* argv[]) {
       auto packets =
           demuxer.demux(std::span<const uint8_t>(bundle->raw_buffer), &video_idx, &audio_idx);
 
+
       for (const auto& pkt : packets) {
         if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
           break;
         }
-        if (pkt.stream_index == video_idx && video_idx >= 0) {
-          auto frames = video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-          for (auto& f : frames) {
-            video_buffer.push(std::move(f));
-          }
-        } else if (pkt.stream_index == audio_idx && audio_idx >= 0) {
-          auto frames = audio_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-          for (auto& f : frames) {
-            sync_controller.updateAudioPts(f.pts / 1000);
-            if (audio_renderer) {
-              audio_renderer->render(std::move(f));
+        try {
+          if (pkt.stream_index == video_idx && video_idx >= 0) {
+            auto frames =
+                video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            for (auto& f : frames) {
+              video_buffer.push(std::move(f));
+            }
+          } else if (pkt.stream_index == audio_idx && audio_idx >= 0) {
+            auto frames =
+                audio_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            for (auto& f : frames) {
+              sync_controller.updateAudioPts(f.pts / 1000);
+              if (audio_renderer) {
+                audio_renderer->render(std::move(f));
+              }
             }
           }
+        } catch (const iptv::decoder::DecoderException& e) {
+          // Gracefully skip early packets before stream headers/extradata arrive
+          continue;
         }
       }
     }

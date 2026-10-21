@@ -1,9 +1,12 @@
-#include "internal/ffmpeg_buffers.hpp"
-
+extern "C" {
+#include <libavutil/log.h>
+}
 #include <iptv/decoder/decoder_error.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "internal/ffmpeg_buffers.hpp"
 
 namespace iptv::decoder::internal {
 
