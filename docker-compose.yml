@@ -12,6 +12,8 @@ services:
     # Expose for X11 forwarding (GUI)
     environment:
       - DISPLAY=${DISPLAY}
+      - WAYLAND_DISPLAY=${WAYLAND_DISPLAY}
+      - XDG_RUNTIME_DIR=/run/user/1000
       - QT_X11_GL_THREAD_SAFE=1 # QT GUI
       - PULSE_SERVER=unix:/run/user/${MY_UID:-1000}/pulse/native
       - CONAN_USER_HOME=/home/developer
@@ -23,8 +25,9 @@ services:
       - conan-cache:/home/developer/.conan2                             # Conan cache (Docker volume - clean perms)
       - opencode-config:/home/developer/.config                         # OpenCode cache
       - /run/user/${MY_UID:-1000}/pulse/native:/run/user/${MY_UID:-1000}/pulse/native:ro
-      - /tmp/.X11-unix:/tmp/.X11-unix:rw
-      - ${HOME}/.Xauthority:/home/developer/.Xauthority:rw
+      - /tmp/.X11-unix:/tmp/.X11-unix:z
+      - ${HOME}/.Xauthority:/home/developer/.Xauthority:z
+      - /run/user/${MY_UID:-1000}/wayland-0:/run/user/${MY_UID:-1000}/wayland-0:z
       
     devices:
       - /dev/dri:/dev/dri # Graphics Intel/AMD/Nvidia
@@ -35,6 +38,8 @@ services:
     
     # Network
     network_mode: host
+    security_opt:
+      - label=disable
 
   # CI/CD container (Ubuntu)
   ci:
