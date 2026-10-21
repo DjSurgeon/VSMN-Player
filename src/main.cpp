@@ -142,6 +142,9 @@ int main(int argc, char* argv[]) {
           demuxer.demux(std::span<const uint8_t>(bundle->raw_buffer), &video_idx, &audio_idx);
 
       for (const auto& pkt : packets) {
+        if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
+          break;
+        }
         if (pkt.stream_index == video_idx && video_idx >= 0) {
           auto frames = video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
           for (auto& f : frames) {
@@ -169,7 +172,6 @@ int main(int argc, char* argv[]) {
           std::cout << "\n[info] Duration limit reached (" << run_duration << "s). Stopping...\n";
           g_stop_flag.store(true, std::memory_order_release);
           video_buffer.abort();
-          orchestrator.stop();
           break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
