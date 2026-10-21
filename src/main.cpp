@@ -105,7 +105,7 @@ int main(int argc, char* argv[]) {
   PtsFrameBuffer video_buffer(64);
   AVSyncController sync_controller;
 
-  if (headless || std::getenv("SDL_AUDIODRIVER") == nullptr) {
+  if (headless && std::getenv("SDL_AUDIODRIVER") == nullptr) {
     setenv("SDL_AUDIODRIVER", "dummy", 1);
   }
   std::unique_ptr<SdlAudioRenderer> audio_renderer;
@@ -119,7 +119,7 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<OpenGLRenderer> gl_renderer;
   if (!headless) {
     try {
-      gl_renderer = std::make_unique<OpenGLRenderer>(1280, 720, false, true, false);
+      gl_renderer = std::make_unique<OpenGLRenderer>(1280, 720, false, true, true);
     } catch (const std::exception& e) {
       std::cerr << "[video] Display warning: " << e.what() << ", falling back to headless\n";
       headless = true;
