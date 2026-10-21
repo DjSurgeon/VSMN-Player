@@ -1,174 +1,235 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
 
-#include "iptv/concurrency/concurrent_queue.hpp"
+#include "iptv/decoder/decoded_frame.hpp"
 #include "iptv/decoder/ffmpeg_audio_decoder.hpp"
 #include "iptv/decoder/ffmpeg_decoder.hpp"
 #include "iptv/demux/ts_demuxer.hpp"
-#include "iptv/manifest/playlist_m3u8_parser.hpp"
 #include "iptv/network/http_client.hpp"
 #include "iptv/network/http_init.hpp"
+#include "iptv/network/network_component.hpp"
 #include "iptv/player/playback_orchestrator.hpp"
+#include "iptv/renderer/av_sync_controller.hpp"
+#include "iptv/renderer/opengl_renderer.hpp"
+#include "iptv/renderer/pts_frame_buffer.hpp"
+#include "iptv/renderer/sdl_audio_renderer.hpp"
 
-using namespace iptv::network;
-using namespace iptv::manifest;
-using namespace iptv::decoder;
-using namespace iptv::demux;
 using namespace iptv;
+using namespace iptv::network;
 using namespace iptv::player;
-constexpr size_t kMaxQueueSize = 64;
-constexpr int kMetricsReportIntervalMs = 1000;
+using namespace iptv::demux;
+using namespace iptv::decoder;
+using namespace iptv::renderer;
 
 static std::atomic<bool> g_stop_flag{false};
-
 static void signalHandler(int /*signum*/) { g_stop_flag.store(true, std::memory_order_relaxed); }
+
+struct CliArgs {
+  std::string url;
+  bool headless;
+  int duration;
+};
+
+CliArgs parseArgs(int argc, char* argv[]) {
+  CliArgs args;
+  args.url = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+  args.headless = false;
+  args.duration = 0;
+  bool headlessExplicit = false;
+
+  for (int i = 1; i < argc; ++i) {
+    std::string arg = argv[i];
+    if (arg == "-h" || arg == "--help") {
+      std::cout << "Usage: iptv_player [options] [url]\n"
+                   "Options:\n"
+                   "  -h, --help       Print this help\n"
+                   "  --headless       Force headless mode\n"
+                   "  --duration N     Run for N seconds then exit\n"
+                   "  url                Stream URL (default: mux test stream)\n";
+      std::exit(0);
+    } else if (arg == "--headless") {
+      headlessExplicit = true;
+    } else if (arg == "--duration" && i + 1 < argc) {
+      args.duration = std::atoi(argv[++i]);
+    } else if (arg[0] != '-') {
+      args.url = arg;
+    }
+  }
+
+  if (!headlessExplicit) {
+    args.headless = (std::getenv("DISPLAY") == nullptr);
+  } else {
+    args.headless = true;
+  }
+
+  return args;
+}
 
 int main(int argc, char* argv[]) {
   std::signal(SIGINT, signalHandler);
+  std::signal(SIGTERM, signalHandler);
 
-  if (argc < 2) {
-    std::cerr << "Usage: " << argv[0] << " <url_m3u8>\n";
-    std::cerr << "Example: " << argv[0] << " https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8\n";
-    return 1;
-  }
+  CliArgs cli = parseArgs(argc, argv);
+  bool headless = cli.headless;
+  int run_duration = cli.duration;
+  std::string url = cli.url;
 
-  std::string url = argv[1];
-  std::cout << "🎬 VSMN-Player CLI Validator\n";
-  std::cout << "------------------------------\n";
-  std::cout << "Descargando: " << url << "...\n";
-
-  // Init libcurl and subsystems
   iptv::network::initialize();
 
-  // Create HTTP client with hard timeouts to prevent stalled transfers
-  HttpClient client;
-  NetworkConfig config{};
-  config.connect_timeout = std::chrono::seconds(5);
-  config.timeout = std::chrono::seconds(30);
-  config.ssl_verify = false;  // OK for test streams with self-signed certs
-  client.setNetworkConfig(config);
-
-  // Anti-stall safeguards: low speed limit so stalled transfers abort after 3s
-  // (configured in http_client.cpp: CURLOPT_LOW_SPEED_LIMIT 10240, LOW_SPEED_TIME 3)
-
-  auto network_component =
-      std::make_unique<NetworkComponent>(std::make_unique<HttpClient>(std::move(client)));
-
-  // Create playback orchestrator - wires network layer with playback queue
-  PlaybackOrchestrator orchestrator(std::move(network_component));
-
-  // Start orchestrator background thread: downloads manifest, selects ABR variant,
-  // and feeds MediaSegmentBundle into the shared concurrent queue
+  HttpClient http_client;
+  NetworkConfig net_config{};
+  net_config.timeout = std::chrono::seconds(15);
+  net_config.ssl_verify = false;
+  http_client.setNetworkConfig(net_config);
+  auto net_comp =
+      std::make_unique<NetworkComponent>(std::make_unique<HttpClient>(std::move(http_client)));
+  PlaybackOrchestrator orchestrator(std::move(net_comp));
   orchestrator.start(url);
+  auto& segment_queue = orchestrator.getQueue();
 
-  // Get reference to the thread-safe concurrent queue containing downloaded segments
-  auto& queue = orchestrator.getQueue();
+  PtsFrameBuffer video_buffer(64);
+  AVSyncController sync_controller;
 
-  // Create demuxer and decoders
-  TsDemuxer demuxer;
-  // Video decoder with empty hint auto-detects codec from first bitstream
-  FFmpegDecoder video_decoder("");
-  // Audio decoder requires a non-empty codec hint; AAC is typical for HLS streams
-  FFmpegAudioDecoder audio_decoder("aac");
+  if (headless || std::getenv("SDL_AUDIODRIVER") == nullptr) {
+    setenv("SDL_AUDIODRIVER", "dummy", 1);
+  }
+  std::unique_ptr<SdlAudioRenderer> audio_renderer;
+  try {
+    audio_renderer = std::make_unique<SdlAudioRenderer>(48000, 2);
+    audio_renderer->play();
+  } catch (const std::exception& e) {
+    std::cerr << "[audio] Warning: " << e.what() << "\n";
+  }
 
-  // Metrics tracking
-  int total_decoded_frames = 0;
-  int frames_last_interval = 0;
-  auto last_metrics_time = std::chrono::steady_clock::now();
+  std::unique_ptr<OpenGLRenderer> gl_renderer;
+  if (!headless) {
+    try {
+      gl_renderer = std::make_unique<OpenGLRenderer>(1280, 720, false, true, false);
+    } catch (const std::exception& e) {
+      std::cerr << "[video] Display warning: " << e.what() << ", falling back to headless\n";
+      headless = true;
+    }
+  }
+  std::cout << "[mode] " << (headless ? "HEADLESS" : "WINDOWED (OpenGL)") << " | Target: " << url
+            << "\n";
 
-  // Consumer thread: pops segments from queue, demuxes, decodes, and logs metrics
-  std::jthread consumer([&queue, &demuxer, &video_decoder, &audio_decoder, &total_decoded_frames,
-                         &frames_last_interval, &last_metrics_time](std::stop_token stop_token) {
-    while (!g_stop_flag.load(std::memory_order_acquire) && !stop_token.stop_requested()) {
-      // Blocking pop: waits until an item is available or stop is requested
-      auto bundle = queue.pop(stop_token);
+  std::jthread worker([&](std::stop_token st) {
+    TsDemuxer demuxer;
+    FFmpegDecoder video_decoder("");
+    FFmpegAudioDecoder audio_decoder("aac");
 
+    while (!st.stop_requested() && !g_stop_flag.load(std::memory_order_acquire)) {
+      auto bundle = segment_queue.pop(st);
       if (!bundle.has_value()) {
-        // Queue empty + stop requested, or cancellation
-        if (stop_token.stop_requested()) {
+        if (st.stop_requested())
           break;
-        }
         std::this_thread::yield();
         continue;
       }
 
-      // Demux the MPEG-TS buffer: extract video/audio packets and their stream indices
       int video_idx = -1, audio_idx = -1;
-      std::vector<DemuxedPacket> packets = demuxer.demux(
-          std::span<const uint8_t>(bundle.value().raw_buffer), &video_idx, &audio_idx);
+      auto packets =
+          demuxer.demux(std::span<const uint8_t>(bundle->raw_buffer), &video_idx, &audio_idx);
 
-      // Decode video packets
       for (const auto& pkt : packets) {
         if (pkt.stream_index == video_idx && video_idx >= 0) {
           auto frames = video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-          frames_last_interval += static_cast<int>(frames.size());
-          // Discard raw frames (no render path); frame data is freed when frames go out of scope
-          for (const auto& frame : frames) {
-            (void)frame;
+          for (auto& f : frames) {
+            video_buffer.push(std::move(f));
           }
-        }
-      }
-
-      // Decode audio packets
-      for (const auto& pkt : packets) {
-        if (pkt.stream_index == audio_idx && audio_idx >= 0) {
+        } else if (pkt.stream_index == audio_idx && audio_idx >= 0) {
           auto frames = audio_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-          frames_last_interval += static_cast<int>(frames.size());
-          // Discard raw frames (no render path); audio data is freed when frames go out of scope
-          for (const auto& frame : frames) {
-            (void)frame;
+          for (auto& f : frames) {
+            sync_controller.updateAudioPts(f.pts / 1000);
+            if (audio_renderer) {
+              audio_renderer->render(std::move(f));
+            }
           }
         }
-      }
-
-      total_decoded_frames += frames_last_interval;
-
-      // Report real-time metrics at regular intervals
-      auto now = std::chrono::steady_clock::now();
-      auto elapsed_ms =
-          std::chrono::duration_cast<std::chrono::milliseconds>(now - last_metrics_time).count();
-      if (elapsed_ms >= kMetricsReportIntervalMs) {
-        double fps = 0.0;
-        if (elapsed_ms > 0) {
-          fps = static_cast<double>(frames_last_interval) /
-                (static_cast<double>(elapsed_ms) / 1000.0);
-        }
-        size_t current_queue_depth = queue.size();
-        std::cout << "\r[" << elapsed_ms << "ms] "
-                  << "FPS: " << fps << " | "
-                  << "Decoded: " << total_decoded_frames << " | "
-                  << "Queue: " << current_queue_depth << std::flush;
-
-        frames_last_interval = 0;
-        last_metrics_time = now;
       }
     }
   });
 
-  // Wait for the stop signal (SIGINT). The consumer thread and orchestrator
-  // will both cooperate via their stop tokens; main just waits for the user signal.
-  while (!g_stop_flag.load(std::memory_order_acquire)) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  std::jthread timer_thread;
+  if (run_duration > 0) {
+    timer_thread = std::jthread([run_duration, &video_buffer, &orchestrator](std::stop_token st) {
+      auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(run_duration);
+      while (!st.stop_requested() && !g_stop_flag.load(std::memory_order_relaxed)) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+          std::cout << "\n[info] Duration limit reached (" << run_duration << "s). Stopping...\n";
+          g_stop_flag.store(true, std::memory_order_release);
+          video_buffer.abort();
+          orchestrator.stop();
+          break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
+    });
   }
 
-  // Graceful shutdown: signal the orchestrator to stop its background thread
+  auto start_time = std::chrono::steady_clock::now();
+  auto last_stats = start_time;
+  size_t frames_rendered = 0;
+
+  while (!g_stop_flag.load(std::memory_order_acquire)) {
+    auto frame_opt = video_buffer.pop();
+    if (!frame_opt.has_value()) {
+      // Buffer aborted on shutdown
+      break;
+    }
+
+    auto frame = std::move(*frame_opt);
+    int64_t pts_ms = frame.pts / 1000;
+
+    if (!headless && gl_renderer && gl_renderer->isContextActive()) {
+      if (!sync_controller.shouldDropVideoFrame(pts_ms)) {
+        sync_controller.updateVideoPts(pts_ms);
+        gl_renderer->render(std::move(frame));
+        frames_rendered++;
+      }
+    } else {
+      sync_controller.updateVideoPts(pts_ms);
+      frames_rendered++;
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+
+    auto now = std::chrono::steady_clock::now();
+    if (std::chrono::duration_cast<std::chrono::seconds>(now - last_stats).count() >= 1) {
+      double elapsed_sec =
+          static_cast<double>(
+              std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time).count()) /
+          1000.0;
+      double fps = elapsed_sec > 0.0 ? static_cast<double>(frames_rendered) / elapsed_sec : 0.0;
+      int64_t sync_err = sync_controller.calculateSyncErrorMs();
+      std::cout << "\r[playback] Frames: " << frames_rendered << " | FPS: " << std::fixed
+                << std::setprecision(1) << fps << " | Queue: " << segment_queue.size()
+                << " | SyncErr: " << sync_err << "ms" << std::flush;
+      last_stats = now;
+    }
+  }
+
+  // Orderly shutdown: stop worker first so it aborts waiting on queue, then orchestrator, then
+  // buffers
+  worker.request_stop();
+  video_buffer.abort();
   orchestrator.stop();
-
-  // Print final metrics and cleanup
-  std::cout << "\n--- Final Metrics ---\n";
-  std::cout << "Total decoded frames: " << total_decoded_frames << "\n";
-  std::cout << "Queue depth at shutdown: " << queue.size() << "\n";
-  std::cout << "Graceful shutdown complete.\n";
-
-  // Note: consumer jthread will be joined on destruction (cooperative stop via stop_token).
-  // Orchestrator::~PlaybackOrchestrator joins worker_thread_ and clears the queue.
-
+  if (worker.joinable()) {
+    worker.join();
+  }
+  if (audio_renderer) {
+    audio_renderer->stop();
+  }
   iptv::network::shutdown();
+  std::cout << "\n[shutdown] Playback stopped. Total frames rendered: " << frames_rendered << "\n";
   return 0;
 }

@@ -85,6 +85,7 @@ std::optional<network::ParsedPlaylistBundle> PlaybackOrchestrator::fetchMasterPl
 void PlaybackOrchestrator::processVariantLoop(const std::stop_token& stop_token,
                                               PlaybackContext& ctx) {
   while (!stop_token.stop_requested()) {
+    std::string previous_variant_uri = ctx.current_variant_uri;
     auto variant_res = network_->downloadPlaylist(ctx.current_variant_uri);
     if (!std::holds_alternative<network::ParsedPlaylistBundle>(variant_res)) {
       break;
@@ -93,8 +94,13 @@ void PlaybackOrchestrator::processVariantLoop(const std::stop_token& stop_token,
     auto variant_bundle = std::get<network::ParsedPlaylistBundle>(std::move(variant_res));
 
     bool should_continue = downloadSegments(stop_token, ctx, variant_bundle.playlist);
+    if (!should_continue) {
+      break;
+    }
 
-    if (!should_continue || variant_bundle.playlist.has_endlist) {
+    // If an ABR switch occurred, continue loop to fetch the new variant
+    bool switched_variant = (ctx.current_variant_uri != previous_variant_uri);
+    if (!switched_variant && variant_bundle.playlist.has_endlist) {
       break;
     }
   }
@@ -117,10 +123,16 @@ bool PlaybackOrchestrator::downloadSegments(const std::stop_token& stop_token, P
       continue;
     }
 
+    if (stop_token.stop_requested()) {
+      return false;
+    }
     std::string absolute_uri = internal::resolveUrl(ctx.current_variant_uri, segment.uri);
     auto segment_res = network_->downloadSegment(absolute_uri, stop_token);
+    if (stop_token.stop_requested()) {
+      return false;
+    }
     if (!std::holds_alternative<network::MediaSegmentBundle>(segment_res)) {
-      return false;  // Hard failure
+      return false;  // Hard failure or cancelled
     }
 
     auto media_bundle = std::get<network::MediaSegmentBundle>(std::move(segment_res));
@@ -148,7 +160,7 @@ bool PlaybackOrchestrator::evaluateAbrSwitch(PlaybackContext& ctx) {
   std::string next_uri = internal::resolveUrl(ctx.master_url, ideal_variant.uri);
 
   if (next_uri != ctx.current_variant_uri) {
-    segment_queue_.clear();
+    // segment_queue_.clear(); // Preserved to prevent buffer starvation
     ctx.current_variant_uri = std::move(next_uri);
     return true;
   }
