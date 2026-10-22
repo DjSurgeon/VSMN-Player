@@ -105,7 +105,7 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
   // Buffer capacity: ~4 seconds at 48kHz (approx 768,000 bytes for stereo S16)
   const size_t buffer_capacity_bytes =
-      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 4 * bytes_per_frame;
+      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 10 * bytes_per_frame;
   ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame,
                                                            OverflowPolicy::DropOldest);
 

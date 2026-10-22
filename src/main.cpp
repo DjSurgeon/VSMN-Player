@@ -163,7 +163,9 @@ int main(int argc, char* argv[]) {
             auto frames =
                 audio_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
             for (auto& f : frames) {
-              sync_controller.updateAudioPts(f.pts / 1000);
+              if (f.pts >= 0) {
+                sync_controller.updateAudioPts(f.pts / 1000);
+              }
               if (audio_renderer) {
                 audio_renderer->render(std::move(f));
               }
@@ -196,7 +198,7 @@ int main(int argc, char* argv[]) {
   auto start_time = std::chrono::steady_clock::now();
   auto last_stats = start_time;
   size_t frames_rendered = 0;
-  ClockPacer clock_pacer;
+  ClockPacer clock_pacer(100, 1000);
 
   while (!g_stop_flag.load(std::memory_order_acquire)) {
     auto frame_opt = video_buffer.pop();
@@ -206,7 +208,7 @@ int main(int argc, char* argv[]) {
     }
 
     auto frame = std::move(*frame_opt);
-    int64_t pts_ms = (frame.pts >= 1000000) ? (frame.pts / 1000) : frame.pts;
+    int64_t pts_ms = (frame.pts >= 0) ? (frame.pts / 1000) : 0;
 
     if (!headless && gl_renderer && gl_renderer->isContextActive()) {
       auto decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());

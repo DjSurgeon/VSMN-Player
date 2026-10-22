@@ -90,7 +90,11 @@ int64_t FFmpegDecoder::Impl::frameDurationMs() const noexcept {
 
 DecodedFrame FFmpegDecoder::Impl::packReadyFrame() {
   const int64_t duration = frameDurationMs();
-  DecodedFrame packed = internal::extractDecodedFrame(*frame, next_pts_ms, duration);
+  int64_t pts =
+      (frame->best_effort_timestamp != AV_NOPTS_VALUE && frame->best_effort_timestamp >= 0)
+          ? frame->best_effort_timestamp
+          : ((frame->pts != AV_NOPTS_VALUE && frame->pts >= 0) ? frame->pts : next_pts_ms);
+  DecodedFrame packed = internal::extractDecodedFrame(*frame, pts, duration);
   next_pts_ms += std::max(duration, kMinimumFrameStepMs);
   return packed;
 }
