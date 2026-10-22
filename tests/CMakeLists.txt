@@ -47,6 +47,7 @@ add_executable(unit_tests
     unit/renderer/test_sdl_audio_renderer.cpp
     unit/renderer/test_audio_ring_buffer.cpp
     unit/renderer/test_av_sync_controller.cpp
+    unit/renderer/test_clock_pacer.cpp
 )
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

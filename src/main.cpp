@@ -24,6 +24,7 @@ extern "C" {
 #include "iptv/network/network_component.hpp"
 #include "iptv/player/playback_orchestrator.hpp"
 #include "iptv/renderer/av_sync_controller.hpp"
+#include "iptv/renderer/clock_pacer.hpp"
 #include "iptv/renderer/opengl_renderer.hpp"
 #include "iptv/renderer/pts_frame_buffer.hpp"
 #include "iptv/renderer/sdl_audio_renderer.hpp"
@@ -130,7 +131,7 @@ int main(int argc, char* argv[]) {
 
   std::jthread worker([&](std::stop_token st) {
     TsDemuxer demuxer;
-    FFmpegDecoder video_decoder("");
+    FFmpegDecoder video_decoder("h264");
     FFmpegAudioDecoder audio_decoder("aac");
 
     while (!st.stop_requested() && !g_stop_flag.load(std::memory_order_acquire)) {
@@ -195,6 +196,7 @@ int main(int argc, char* argv[]) {
   auto start_time = std::chrono::steady_clock::now();
   auto last_stats = start_time;
   size_t frames_rendered = 0;
+  ClockPacer clock_pacer;
 
   while (!g_stop_flag.load(std::memory_order_acquire)) {
     auto frame_opt = video_buffer.pop();
@@ -207,6 +209,11 @@ int main(int argc, char* argv[]) {
     int64_t pts_ms = frame.pts / 1000;
 
     if (!headless && gl_renderer && gl_renderer->isContextActive()) {
+      auto decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
+      if (!clock_pacer.wait(decision.wait_ms, g_stop_flag)) {
+        break;
+      }
+
       if (!sync_controller.shouldDropVideoFrame(pts_ms)) {
         sync_controller.updateVideoPts(pts_ms);
         gl_renderer->render(std::move(frame));
