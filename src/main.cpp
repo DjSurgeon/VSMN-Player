@@ -206,7 +206,7 @@ int main(int argc, char* argv[]) {
     }
 
     auto frame = std::move(*frame_opt);
-    int64_t pts_ms = frame.pts / 1000;
+    int64_t pts_ms = (frame.pts >= 1000000) ? (frame.pts / 1000) : frame.pts;
 
     if (!headless && gl_renderer && gl_renderer->isContextActive()) {
       auto decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
