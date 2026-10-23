@@ -1,5 +1,6 @@
 #include "iptv/player/playback_orchestrator.hpp"
 
+#include <stop_token>
 #include <string>
 #include <utility>
 
@@ -36,7 +37,7 @@ void PlaybackOrchestrator::stop() {
  * @brief Main entry point for the background download thread.
  *
  * Fetches and validates the master playlist, seeds the context with the first
- * variant, then hands over to the variant loop.
+ * variant, then hands over to the variant loop or the media playlist loop.
  */
 void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
                                         const std::string& master_url) {
@@ -45,18 +46,34 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
     return;
   }
 
-  double current_throughput = 0.0;
-  const auto& initial_variant =
-      abr_manager_.selectVariant(master_opt->playlist.variants, current_throughput);
-  std::string initial_uri = internal::resolveUrl(master_url, initial_variant.uri);
+  // Master playlist with variants -> existing ABR flow
+  if (master_opt->playlist.type == manifest::PlaylistType::Master &&
+      !master_opt->playlist.variants.empty()) {
+    double current_throughput = 0.0;
+    const auto& initial_variant =
+        abr_manager_.selectVariant(master_opt->playlist.variants, current_throughput);
+    std::string initial_uri = internal::resolveUrl(master_url, initial_variant.uri);
 
-  PlaybackContext ctx{.master_url = master_url,
-                      .master_playlist = master_opt->playlist,
-                      .current_variant_uri = std::move(initial_uri),
-                      .next_sequence_index = 0,
-                      .current_throughput = 0.0};
+    PlaybackContext ctx{.master_url = master_url,
+                        .master_playlist = master_opt->playlist,
+                        .current_variant_uri = std::move(initial_uri),
+                        .next_sequence_index = 0,
+                        .current_throughput = 0.0};
 
-  processVariantLoop(stop_token, ctx);
+    processVariantLoop(stop_token, ctx);
+    return;
+  }
+
+  // Direct media playlist (VOD or Live)
+  if (master_opt->playlist.type == manifest::PlaylistType::MediaVOD ||
+      master_opt->playlist.type == manifest::PlaylistType::MediaLive ||
+      !master_opt->playlist.segments.empty()) {
+    processMediaLoop(stop_token, master_url, std::move(master_opt->playlist));
+    return;
+  }
+
+  // Unknown playlist type - do nothing
+  return;
 }
 
 /**
@@ -71,8 +88,14 @@ std::optional<network::ParsedPlaylistBundle> PlaybackOrchestrator::fetchMasterPl
 
   auto master_bundle = std::get<network::ParsedPlaylistBundle>(std::move(master_res));
 
-  if (master_bundle.playlist.type != manifest::PlaylistType::Master ||
-      master_bundle.playlist.variants.empty()) {
+  bool is_master_with_variants = master_bundle.playlist.type == manifest::PlaylistType::Master &&
+                                 !master_bundle.playlist.variants.empty();
+
+  bool is_media_with_segments = (master_bundle.playlist.type == manifest::PlaylistType::MediaVOD ||
+                                 master_bundle.playlist.type == manifest::PlaylistType::MediaLive ||
+                                 !master_bundle.playlist.segments.empty());
+
+  if (!is_master_with_variants && !is_media_with_segments) {
     return std::nullopt;
   }
 
@@ -146,6 +169,77 @@ bool PlaybackOrchestrator::downloadSegments(const std::stop_token& stop_token, P
     }
   }
   return true;
+}
+
+/**
+ * @brief Core loop for processing direct media playlists (VOD or Live).
+ *
+ * Downloads segments sequentially, tracks next_sequence_index for deduplication,
+ * and performs interruptible live refresh sleep before reloading the playlist.
+ * Does not invoke the ABR manager.
+ */
+void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
+                                            const std::string& media_url,
+                                            manifest::Playlist initial_playlist) {
+  uint64_t next_sequence_index = 0;
+  manifest::Playlist current_playlist = std::move(initial_playlist);
+
+  while (!stop_token.stop_requested()) {
+    // Iterate segments in current playlist
+    for (const auto& segment : current_playlist.segments) {
+      if (stop_token.stop_requested()) {
+        return;
+      }
+
+      // Skip already-processed segments (sequence deduplication)
+      if (segment.sequence_index < next_sequence_index) {
+        continue;
+      }
+
+      // Resolve URI and download segment
+      std::string absolute_uri = internal::resolveUrl(media_url, segment.uri);
+      auto segment_res = network_->downloadSegment(absolute_uri, stop_token);
+      if (stop_token.stop_requested()) {
+        return;
+      }
+      if (!std::holds_alternative<network::MediaSegmentBundle>(segment_res)) {
+        continue;
+      }
+
+      auto media_bundle = std::get<network::MediaSegmentBundle>(std::move(segment_res));
+      segment_queue_.push(std::move(media_bundle));
+      next_sequence_index = segment.sequence_index + 1;
+    }
+
+    // Terminate on endlist or VOD playlist
+    if (current_playlist.has_endlist || current_playlist.type == manifest::PlaylistType::MediaVOD) {
+      break;
+    }
+
+    // Interruptible live refresh sleep for media live playlists
+    double sleep_duration = static_cast<double>(current_playlist.target_duration.count());
+    if (sleep_duration <= 0.0) {
+      sleep_duration = 2.0;  // default target duration
+    }
+    if (sleep_duration < 1.0) {
+      sleep_duration = 1.0;  // clamp minimum to prevent busy-spin
+    }
+
+    auto wake_time = std::chrono::steady_clock::now() +
+                     std::chrono::milliseconds(static_cast<int>(sleep_duration * 100.0));
+    while (std::chrono::steady_clock::now() < wake_time && !stop_token.stop_requested()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+
+    // Reload playlist for live continuation
+    auto reloaded_res = network_->downloadPlaylist(media_url);
+    if (!std::holds_alternative<network::ParsedPlaylistBundle>(reloaded_res)) {
+      break;
+    }
+
+    auto reloaded_bundle = std::get<network::ParsedPlaylistBundle>(std::move(reloaded_res));
+    current_playlist = std::move(reloaded_bundle.playlist);
+  }
 }
 
 /**

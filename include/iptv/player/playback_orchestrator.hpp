@@ -88,6 +88,17 @@ class PlaybackOrchestrator {
   void processVariantLoop(const std::stop_token& stop_token, PlaybackContext& ctx);
 
   /**
+   * @brief Manages the loop for direct media playlists (VOD or Live).
+   * Does not invoke ABR manager; handles segment download, endlist detection,
+   * and interruptible live refresh sleep.
+   * @param stop_token Cooperative cancellation token.
+   * @param media_url The URL of the media playlist to reload.
+   * @param initial_playlist The initially parsed media playlist.
+   */
+  void processMediaLoop(const std::stop_token& stop_token, const std::string& media_url,
+                        manifest::Playlist initial_playlist);
+
+  /**
    * @brief Iterates and downloads segments for the current variant.
    * @param stop_token Cooperative cancellation token.
    * @param ctx The active playback context state.
