@@ -88,6 +88,7 @@ class OpenGLRenderer : public IVideoRenderer {
    * @note This function is side-effect free and does not modify renderer state.
    */
   bool isContextActive() const noexcept;
+  bool shouldClose() const noexcept override;
 
  private:
   /**

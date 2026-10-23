@@ -139,6 +139,8 @@ class PtsFrameBuffer {
    * @note The calling thread blocks on the cv_empty condition variable.
    */
   std::optional<iptv::decoder::DecodedFrame> pop();
+  std::optional<iptv::decoder::DecodedFrame> pop_for(std::chrono::milliseconds timeout);
+  bool isAborted() const noexcept;
 
   /**
    * @brief Wakes all blocked threads and sets abort flag.
@@ -172,7 +174,7 @@ class PtsFrameBuffer {
   /**
    * @brief Mutex for synchronizing access to the buffer.
    */
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
 
   /**
    * @brief Condition variable notified when the buffer is not full.

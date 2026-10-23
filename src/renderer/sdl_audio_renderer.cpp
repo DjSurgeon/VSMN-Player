@@ -26,6 +26,8 @@ class SdlAudioRenderer::Impl {
   std::atomic<uint64_t> samples_played{0};
   std::atomic<uint64_t> buffer_underruns{0};
   std::atomic<uint64_t> frames_rendered{0};
+  std::atomic<int64_t> base_pts_ms{-1};
+  std::atomic<uint64_t> base_samples_played{0};
   int requested_sample_rate{48000};
   int requested_channels{2};
 
@@ -73,6 +75,8 @@ void SdlAudioRenderer::Impl::closeDevice() noexcept {
   if (ring_buffer) {
     ring_buffer->clear();
   }
+  base_pts_ms.store(-1, std::memory_order_relaxed);
+  base_samples_played.store(0, std::memory_order_relaxed);
 }
 
 SdlAudioRenderer::Impl::~Impl() {
@@ -105,7 +109,7 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
   // Buffer capacity: ~4 seconds at 48kHz (approx 768,000 bytes for stereo S16)
   const size_t buffer_capacity_bytes =
-      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 10 * bytes_per_frame;
+      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 15 * bytes_per_frame;
   ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame,
                                                            OverflowPolicy::DropOldest);
 
@@ -153,6 +157,11 @@ void SdlAudioRenderer::render(decoder::DecodedFrame frame) {
     return;
   }
 
+  if (impl_->base_pts_ms.load(std::memory_order_relaxed) < 0 && frame.pts >= 0) {
+    impl_->base_pts_ms.store(frame.pts / 1000, std::memory_order_release);
+    impl_->base_samples_played.store(impl_->samples_played.load(std::memory_order_relaxed),
+                                     std::memory_order_release);
+  }
   impl_->ring_buffer->write(std::span<const uint8_t>{frame.data});
   impl_->frames_rendered.fetch_add(1, std::memory_order_relaxed);
 }
@@ -177,6 +186,8 @@ void SdlAudioRenderer::stop() {
     if (impl_->ring_buffer) {
       impl_->ring_buffer->clear();
     }
+    impl_->base_pts_ms.store(-1, std::memory_order_relaxed);
+    impl_->base_samples_played.store(0, std::memory_order_relaxed);
     impl_->is_playing.store(false, std::memory_order_relaxed);
   }
 }
@@ -195,6 +206,22 @@ AudioRendererStats SdlAudioRenderer::getAudioStats() const {
 bool SdlAudioRenderer::isDeviceOpen() const noexcept { return impl_ && impl_->device_id != 0; }
 
 int SdlAudioRenderer::sampleRate() const noexcept { return impl_ ? impl_->obtained_spec.freq : 0; }
+
+int64_t SdlAudioRenderer::getCurrentAudioPtsMs() const noexcept {
+  if (!impl_ || impl_->device_id == 0) {
+    return -1;
+  }
+  int64_t base_pts = impl_->base_pts_ms.load(std::memory_order_acquire);
+  if (base_pts < 0) {
+    return -1;
+  }
+  int freq = impl_->obtained_spec.freq > 0 ? impl_->obtained_spec.freq : 48000;
+  uint64_t current_samples = impl_->samples_played.load(std::memory_order_acquire);
+  uint64_t base_samples = impl_->base_samples_played.load(std::memory_order_relaxed);
+  uint64_t played_since_base =
+      current_samples >= base_samples ? (current_samples - base_samples) : 0;
+  return base_pts + static_cast<int64_t>((played_since_base * 1000) / freq);
+}
 
 int SdlAudioRenderer::channels() const noexcept {
   return impl_ ? impl_->obtained_spec.channels : 0;

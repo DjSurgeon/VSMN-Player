@@ -160,3 +160,31 @@ TEST(PtsFrameBufferTest, ConcurrencyStress) {
   EXPECT_EQ(pushed_count, 400);
   EXPECT_EQ(popped_count, 400);
 }
+
+
+TEST(PtsFrameBufferTest, PopForTimesOutWhenEmpty) {
+  PtsFrameBuffer buffer(10);
+  auto start = std::chrono::steady_clock::now();
+  auto opt = buffer.pop_for(std::chrono::milliseconds(25));
+  auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     std::chrono::steady_clock::now() - start)
+                     .count();
+  EXPECT_FALSE(opt.has_value());
+  EXPECT_GE(elapsed, 20);
+  EXPECT_FALSE(buffer.isAborted());
+}
+
+TEST(PtsFrameBufferTest, PopForSucceedsWhenDataAvailable) {
+  PtsFrameBuffer buffer(10);
+  buffer.push(MakeVideoFrame(42));
+  auto opt = buffer.pop_for(std::chrono::milliseconds(25));
+  ASSERT_TRUE(opt.has_value());
+  EXPECT_EQ(opt->pts, 42);
+}
+
+TEST(PtsFrameBufferTest, IsAbortedReflectsAbort) {
+  PtsFrameBuffer buffer(10);
+  EXPECT_FALSE(buffer.isAborted());
+  buffer.abort();
+  EXPECT_TRUE(buffer.isAborted());
+}

@@ -211,4 +211,12 @@ VideoRendererStats OpenGLRenderer::getVideoStats() const {
 
 bool OpenGLRenderer::isContextActive() const noexcept { return impl_ && impl_->is_context_active; }
 
+bool OpenGLRenderer::shouldClose() const noexcept {
+  if (!impl_ || !impl_->window) {
+    return false;
+  }
+  glfwPollEvents();
+  return glfwWindowShouldClose(impl_->window) != 0;
+}
+
 }  // namespace iptv::renderer

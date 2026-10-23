@@ -97,6 +97,7 @@ class SdlAudioRenderer : public IAudioRenderer {
    * @note This function is thread-safe.
    */
   AudioRendererStats getAudioStats() const override;
+  int64_t getCurrentAudioPtsMs() const noexcept override;
 
   /**
    * @brief Checks if the audio device is currently open.

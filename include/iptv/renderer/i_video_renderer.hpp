@@ -58,6 +58,12 @@ class IVideoRenderer {
    *       timing issues, and the current FPS rate.
    */
   virtual VideoRendererStats getVideoStats() const = 0;
+
+  /**
+   * @brief Checks if the renderer window has requested to close.
+   * @return true if close requested, false otherwise.
+   */
+  virtual bool shouldClose() const noexcept { return false; }
 };
 
 }  // namespace iptv::renderer

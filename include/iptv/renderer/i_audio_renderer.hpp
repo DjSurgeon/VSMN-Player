@@ -75,6 +75,12 @@ class IAudioRenderer {
    * @return AudioRendererStats containing samples_played and buffer_underruns.
    */
   virtual AudioRendererStats getAudioStats() const = 0;
+
+  /**
+   * @brief Returns currently playing audio presentation timestamp in milliseconds.
+   * @return PTS in ms, or -1 if no audio frames played yet.
+   */
+  virtual int64_t getCurrentAudioPtsMs() const noexcept { return -1; }
 };
 
 }  // namespace iptv::renderer

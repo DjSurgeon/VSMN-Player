@@ -148,32 +148,43 @@ int main(int argc, char* argv[]) {
           demuxer.demux(std::span<const uint8_t>(bundle->raw_buffer), &video_idx, &audio_idx);
 
 
+      // Priority 1: Decode all audio packets in segment to keep 15s ring buffer fed
       for (const auto& pkt : packets) {
         if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
           break;
         }
-        try {
-          if (pkt.stream_index == video_idx && video_idx >= 0) {
-            auto frames =
-                video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-            for (auto& f : frames) {
-              video_buffer.push(std::move(f));
-            }
-          } else if (pkt.stream_index == audio_idx && audio_idx >= 0) {
+        if (pkt.stream_index == audio_idx && audio_idx >= 0) {
+          try {
             auto frames =
                 audio_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
             for (auto& f : frames) {
-              if (f.pts >= 0) {
-                sync_controller.updateAudioPts(f.pts / 1000);
-              }
               if (audio_renderer) {
                 audio_renderer->render(std::move(f));
               }
             }
+          } catch (const iptv::decoder::DecoderException&) {
+            continue;
           }
-        } catch (const iptv::decoder::DecoderException& e) {
-          // Gracefully skip early packets before stream headers/extradata arrive
-          continue;
+        }
+      }
+
+      // Priority 2: Decode video packets into bounded PtsFrameBuffer
+      for (const auto& pkt : packets) {
+        if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
+          break;
+        }
+        if (pkt.stream_index == video_idx && video_idx >= 0) {
+          try {
+            auto frames =
+                video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            for (auto& f : frames) {
+              if (!video_buffer.push(std::move(f))) {
+                break;
+              }
+            }
+          } catch (const iptv::decoder::DecoderException&) {
+            continue;
+          }
         }
       }
     }
@@ -202,14 +213,30 @@ int main(int argc, char* argv[]) {
   ClockPacer clock_pacer(100, 1000);
 
   while (!g_stop_flag.load(std::memory_order_acquire)) {
-    auto frame_opt = video_buffer.pop();
-    if (!frame_opt.has_value()) {
-      // Buffer aborted on shutdown
+    if (gl_renderer && gl_renderer->shouldClose()) {
+      g_stop_flag.store(true, std::memory_order_release);
+      video_buffer.abort();
       break;
+    }
+
+    auto frame_opt = video_buffer.pop_for(std::chrono::milliseconds(20));
+    if (!frame_opt.has_value()) {
+      if (video_buffer.isAborted() || g_stop_flag.load(std::memory_order_acquire)) {
+        break;
+      }
+      continue;
     }
 
     auto frame = std::move(*frame_opt);
     int64_t pts_ms = (frame.pts >= 0) ? (frame.pts / 1000) : 0;
+
+    sync_controller.updateVideoPts(pts_ms);
+    if (audio_renderer) {
+      int64_t audio_pts = audio_renderer->getCurrentAudioPtsMs();
+      if (audio_pts >= 0) {
+        sync_controller.updateAudioPts(audio_pts);
+      }
+    }
 
     if (!headless && gl_renderer && gl_renderer->isContextActive()) {
       auto decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
@@ -217,11 +244,9 @@ int main(int argc, char* argv[]) {
         break;
       }
 
-      sync_controller.updateVideoPts(pts_ms);
       gl_renderer->render(std::move(frame));
       frames_rendered++;
     } else {
-      sync_controller.updateVideoPts(pts_ms);
       frames_rendered++;
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }

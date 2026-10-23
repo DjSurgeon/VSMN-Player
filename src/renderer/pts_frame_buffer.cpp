@@ -43,6 +43,29 @@ std::optional<iptv::decoder::DecodedFrame> PtsFrameBuffer::pop() {
   return frame;
 }
 
+std::optional<iptv::decoder::DecodedFrame> PtsFrameBuffer::pop_for(
+    std::chrono::milliseconds timeout) {
+  std::unique_lock<std::mutex> lock(mutex_);
+  bool ready = cv_empty_.wait_for(lock, timeout, [this]() { return !queue_.empty() || aborted_; });
+
+  if (!ready || aborted_ || queue_.empty()) {
+    return std::nullopt;
+  }
+
+  std::pop_heap(queue_.begin(), queue_.end(), PtsComparator{});
+  iptv::decoder::DecodedFrame frame = std::move(queue_.back().frame);
+  queue_.pop_back();
+
+  lock.unlock();
+  cv_full_.notify_one();
+  return frame;
+}
+
+bool PtsFrameBuffer::isAborted() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return aborted_;
+}
+
 void PtsFrameBuffer::abort() {
   std::lock_guard<std::mutex> lock(mutex_);
   aborted_ = true;
