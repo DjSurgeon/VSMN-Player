@@ -66,6 +66,11 @@ bool PtsFrameBuffer::isAborted() const noexcept {
   return aborted_;
 }
 
+std::size_t PtsFrameBuffer::size() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return queue_.size();
+}
+
 void PtsFrameBuffer::abort() {
   std::lock_guard<std::mutex> lock(mutex_);
   aborted_ = true;

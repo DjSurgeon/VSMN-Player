@@ -1,3 +1,4 @@
+#include "iptv/concurrency/concurrent_queue.hpp"
 extern "C" {
 #include <libavutil/log.h>
 }
@@ -103,7 +104,7 @@ int main(int argc, char* argv[]) {
   orchestrator.start(url);
   auto& segment_queue = orchestrator.getQueue();
 
-  PtsFrameBuffer video_buffer(256);
+  PtsFrameBuffer video_buffer(64);
   AVSyncController sync_controller;
 
   if (headless && std::getenv("SDL_AUDIODRIVER") == nullptr) {
@@ -112,7 +113,7 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<SdlAudioRenderer> audio_renderer;
   try {
     audio_renderer = std::make_unique<SdlAudioRenderer>(48000, 2);
-    audio_renderer->play();
+    // Do NOT call play() yet - will be started after pre-buffering
   } catch (const std::exception& e) {
     std::cerr << "[audio] Warning: " << e.what() << "\n";
   }
@@ -129,9 +130,11 @@ int main(int argc, char* argv[]) {
   std::cout << "[mode] " << (headless ? "HEADLESS" : "WINDOWED (OpenGL)") << " | Target: " << url
             << "\n";
 
-  std::jthread worker([&](std::stop_token st) {
+  iptv::ConcurrentQueue<iptv::demux::DemuxedPacket> video_packet_queue;
+
+  // Pipeline 1: Demuxer & Audio Decoder (High priority, never blocked by video)
+  std::jthread demux_thread([&](std::stop_token st) {
     TsDemuxer demuxer;
-    FFmpegDecoder video_decoder("h264");
     FFmpegAudioDecoder audio_decoder("aac");
 
     while (!st.stop_requested() && !g_stop_flag.load(std::memory_order_acquire)) {
@@ -147,9 +150,7 @@ int main(int argc, char* argv[]) {
       auto packets =
           demuxer.demux(std::span<const uint8_t>(bundle->raw_buffer), &video_idx, &audio_idx);
 
-
-      // Priority 1: Decode all audio packets in segment to keep 15s ring buffer fed
-      for (const auto& pkt : packets) {
+      for (auto& pkt : packets) {
         if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
           break;
         }
@@ -165,27 +166,36 @@ int main(int argc, char* argv[]) {
           } catch (const iptv::decoder::DecoderException&) {
             continue;
           }
+        } else if (pkt.stream_index == video_idx && video_idx >= 0) {
+          video_packet_queue.push(std::move(pkt));
         }
       }
+    }
+  });
 
-      // Priority 2: Decode video packets into bounded PtsFrameBuffer
-      for (const auto& pkt : packets) {
-        if (st.stop_requested() || g_stop_flag.load(std::memory_order_relaxed)) {
+  // Pipeline 2: Video Decoder (Paced by bounded video_buffer backpressure)
+  std::jthread video_decode_thread([&](std::stop_token st) {
+    FFmpegDecoder video_decoder("h264");
+
+    while (!st.stop_requested() && !g_stop_flag.load(std::memory_order_acquire)) {
+      auto pkt_opt = video_packet_queue.pop(st);
+      if (!pkt_opt.has_value()) {
+        if (st.stop_requested())
           break;
-        }
-        if (pkt.stream_index == video_idx && video_idx >= 0) {
-          try {
-            auto frames =
-                video_decoder.decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-            for (auto& f : frames) {
-              if (!video_buffer.push(std::move(f))) {
-                break;
-              }
-            }
-          } catch (const iptv::decoder::DecoderException&) {
-            continue;
+        std::this_thread::yield();
+        continue;
+      }
+
+      try {
+        auto frames = video_decoder.decode(std::span<const uint8_t>(pkt_opt->data), pkt_opt->pts,
+                                           pkt_opt->dts);
+        for (auto& f : frames) {
+          if (!video_buffer.push(std::move(f))) {
+            break;
           }
         }
+      } catch (const iptv::decoder::DecoderException&) {
+        continue;
       }
     }
   });
@@ -206,11 +216,35 @@ int main(int argc, char* argv[]) {
     });
   }
 
+  // Startup pre-buffering: wait until video_buffer has enough frames decoded
+  // (at least 5) or a 2-second timeout so demuxer has decoded the initial chunk
+  // of both audio and video. This ensures audio and video start together with
+  // zero startup underruns.
+  std::cout << "[info] Pre-buffering video frames before audio start...\n";
+  auto buffer_start = std::chrono::steady_clock::now();
+  while (!g_stop_flag.load(std::memory_order_acquire)) {
+    if (video_buffer.size() >= 5) {
+      std::cout << "[info] Pre-buffer ready: " << video_buffer.size() << " frames\n";
+      break;
+    }
+    auto elapsed = std::chrono::steady_clock::now() - buffer_start;
+    if (elapsed >= std::chrono::seconds(2)) {
+      std::cout << "[info] Pre-buffer timeout after 2s, starting audio\n";
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+
+  // Now start audio so it can synchronize with video
+  if (audio_renderer) {
+    audio_renderer->play();
+  }
+
   auto start_time = std::chrono::steady_clock::now();
   auto last_stats = start_time;
   size_t frames_rendered = 0;
   size_t last_frames_rendered = 0;
-  ClockPacer clock_pacer(100, 1000);
+  ClockPacer clock_pacer(100, 10000);
 
   while (!g_stop_flag.load(std::memory_order_acquire)) {
     if (gl_renderer && gl_renderer->shouldClose()) {
@@ -238,25 +272,35 @@ int main(int argc, char* argv[]) {
       }
     }
 
-    if (!headless && gl_renderer && gl_renderer->isContextActive()) {
-      ClockPacer::PacingDecision decision;
-      if (audio_renderer && audio_renderer->getCurrentAudioPtsMs() >= 0) {
-        decision = clock_pacer.evaluateAudioMaster(pts_ms, audio_renderer->getCurrentAudioPtsMs());
-      } else {
+    ClockPacer::PacingDecision decision;
+    int64_t audio_pts = audio_renderer ? audio_renderer->getCurrentAudioPtsMs() : -1;
+    if (audio_pts >= 0) {
+      decision = clock_pacer.evaluateAudioMaster(pts_ms, audio_pts);
+      if (decision.discontinuity) {
+        audio_renderer->resetAudioClock(pts_ms);
         decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
       }
+    } else {
+      decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
+    }
 
-      if (decision.wait_ms > 0) {
-        if (!clock_pacer.wait(decision.wait_ms, g_stop_flag)) {
-          break;
-        }
+    if (decision.drop_frame) {
+      // Late frame dropped to maintain fluid cadence
+      continue;
+    }
+
+    if (decision.wait_ms > 0) {
+      if (!clock_pacer.wait(decision.wait_ms, g_stop_flag)) {
+        break;
       }
+    }
 
+    if (!headless && gl_renderer && gl_renderer->isContextActive()) {
       gl_renderer->render(std::move(frame));
       frames_rendered++;
     } else {
       frames_rendered++;
-      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
     auto now = std::chrono::steady_clock::now();
@@ -270,21 +314,26 @@ int main(int argc, char* argv[]) {
       uint64_t underruns = audio_renderer ? audio_renderer->getAudioStats().buffer_underruns : 0;
       std::cout << "\r[playback] Frames: " << frames_rendered << " | FPS: " << std::fixed
                 << std::setprecision(1) << fps << " | Queue: " << segment_queue.size()
-                << " | SyncErr: " << sync_err << "ms | Underruns: " << underruns << std::flush;
+                << " | SyncErr: " << sync_err << "ms | Underruns: " << underruns << "\033[K"
+                << std::flush;
       last_stats = now;
     }
   }
 
   // Orderly shutdown: stop worker first so it aborts waiting on queue, then orchestrator, then
   // buffers
-  worker.request_stop();
+  demux_thread.request_stop();
+  video_decode_thread.request_stop();
   video_buffer.abort();
-  orchestrator.stop();
-  if (worker.joinable()) {
-    worker.join();
-  }
   if (audio_renderer) {
     audio_renderer->stop();
+  }
+  orchestrator.stop();
+  if (demux_thread.joinable()) {
+    demux_thread.join();
+  }
+  if (video_decode_thread.joinable()) {
+    video_decode_thread.join();
   }
   iptv::network::shutdown();
   std::cout << "\n[shutdown] Playback stopped. Total frames rendered: " << frames_rendered << "\n";

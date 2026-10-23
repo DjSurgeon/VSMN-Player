@@ -17,6 +17,7 @@ class ClockPacer {
   struct PacingDecision {
     int64_t wait_ms{0};
     bool discontinuity{false};
+    bool drop_frame{false};
   };
 
   explicit ClockPacer(int64_t max_wait_ms = 100, int64_t discontinuity_threshold_ms = 500) noexcept;
@@ -36,6 +37,8 @@ class ClockPacer {
   bool is_started_{false};
   int64_t base_pts_{0};
   std::chrono::steady_clock::time_point base_wall_time_{};
+  int64_t last_video_pts_{0};
+  int64_t last_nominal_duration_ms_{33};
 };
 
 }  // namespace iptv::renderer

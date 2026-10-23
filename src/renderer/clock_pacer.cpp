@@ -12,6 +12,8 @@ void ClockPacer::reset() noexcept {
   is_started_ = false;
   base_pts_ = 0;
   base_wall_time_ = std::chrono::steady_clock::time_point{};
+  last_video_pts_ = 0;
+  last_nominal_duration_ms_ = 33;
 }
 
 bool ClockPacer::isStarted() const noexcept { return is_started_; }
@@ -51,21 +53,39 @@ ClockPacer::PacingDecision ClockPacer::evaluateAudioMaster(int64_t video_pts_ms,
                                                            int64_t audio_pts_ms) noexcept {
   int64_t diff = video_pts_ms - audio_pts_ms;
 
+  // Discontinuity check: PTS jump > threshold
   if (std::abs(diff) > discontinuity_threshold_ms_) {
-    return {0, true};
+    last_video_pts_ = video_pts_ms;
+    return {0, true, false};
   }
 
-  // Deadband: within +/- 20ms (1 frame duration), maintain smooth cadence
+  // Calculate nominal frame duration with clamping [10ms, 200ms]
+  int64_t delta_pts = video_pts_ms - last_video_pts_;
+  int64_t duration = (delta_pts >= 10 && delta_pts <= 200) ? delta_pts : last_nominal_duration_ms_;
+  last_video_pts_ = video_pts_ms;
+  last_nominal_duration_ms_ = duration;
+
+  // Severe lag: video lagging audio by > 100ms. Drop frame to catch up!
+  if (diff < -100) {
+    return {0, false, true};
+  }
+
+  // In sync within +/- 20ms deadband: maintain pure smooth nominal frame duration
   if (std::abs(diff) <= 20) {
-    return {0, false};
+    return {duration, false, false};
   }
 
-  if (diff > 0) {
-    int64_t wait_ms = std::min<int64_t>(diff, max_wait_ms_);
-    return {wait_ms, false};
+  // Video leads audio: slow down gently
+  if (diff > 20) {
+    int64_t slow_step = (diff <= 100) ? std::min<int64_t>(diff - 20, 10) : (diff - 20);
+    int64_t wait_ms = std::min<int64_t>(duration + slow_step, max_wait_ms_);
+    return {wait_ms, false, false};
   }
 
-  return {0, false};
+  // Video lags audio: speed up gently
+  int64_t speed_step = std::min<int64_t>(-diff - 20, 10);
+  int64_t wait_ms = std::max<int64_t>(5, duration - speed_step);
+  return {wait_ms, false, false};
 }
 
 bool ClockPacer::wait(int64_t wait_ms, const std::atomic<bool>& stop_flag) const noexcept {

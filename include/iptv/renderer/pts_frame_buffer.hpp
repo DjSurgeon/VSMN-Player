@@ -140,6 +140,7 @@ class PtsFrameBuffer {
    */
   std::optional<iptv::decoder::DecodedFrame> pop();
   std::optional<iptv::decoder::DecodedFrame> pop_for(std::chrono::milliseconds timeout);
+  std::size_t size() const noexcept;
   bool isAborted() const noexcept;
 
   /**

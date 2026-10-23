@@ -98,28 +98,30 @@ TEST(ClockPacerTest, WaitAccurateDuration) {
 }
 
 
-TEST(ClockPacerTest, EvaluateAudioMasterWithinDeadbandReturnsZeroWait) {
+TEST(ClockPacerTest, EvaluateAudioMasterWithinDeadbandReturnsNominalDuration) {
   ClockPacer pacer(100, 1000);
-  EXPECT_EQ(pacer.evaluateAudioMaster(1000, 1000).wait_ms, 0);
-  EXPECT_EQ(pacer.evaluateAudioMaster(1015, 1000).wait_ms, 0);
-  EXPECT_EQ(pacer.evaluateAudioMaster(985, 1000).wait_ms, 0);
-}
-
-TEST(ClockPacerTest, EvaluateAudioMasterVideoAheadReturnsWaitClamped) {
-  ClockPacer pacer(100, 1000);
-  auto d1 = pacer.evaluateAudioMaster(1050, 1000);
-  EXPECT_FALSE(d1.discontinuity);
-  EXPECT_EQ(d1.wait_ms, 50);
-
-  auto d2 = pacer.evaluateAudioMaster(1300, 1000);
-  EXPECT_FALSE(d2.discontinuity);
-  EXPECT_EQ(d2.wait_ms, 100);  // Clamped to max_wait_ms
-}
-
-TEST(ClockPacerTest, EvaluateAudioMasterVideoBehindReturnsZeroWait) {
-  ClockPacer pacer(100, 1000);
-  auto d = pacer.evaluateAudioMaster(950, 1000);
+  pacer.evaluateAudioMaster(1000, 1000);
+  auto d = pacer.evaluateAudioMaster(1033, 1033);
+  EXPECT_FALSE(d.drop_frame);
   EXPECT_FALSE(d.discontinuity);
+  EXPECT_EQ(d.wait_ms, 33);  // Must preserve nominal frame cadence!
+}
+
+TEST(ClockPacerTest, EvaluateAudioMasterVideoAheadSlowsDownGently) {
+  ClockPacer pacer(100, 1000);
+  pacer.evaluateAudioMaster(1000, 1000);
+  auto d = pacer.evaluateAudioMaster(1033, 1000);  // 33ms ahead
+  EXPECT_FALSE(d.drop_frame);
+  EXPECT_FALSE(d.discontinuity);
+  EXPECT_GT(d.wait_ms, 33);  // Gently slowed down
+  EXPECT_LE(d.wait_ms, 45);
+}
+
+TEST(ClockPacerTest, EvaluateAudioMasterDropsSeverelyLateFrame) {
+  ClockPacer pacer(100, 1000);
+  pacer.evaluateAudioMaster(1000, 1000);
+  auto d = pacer.evaluateAudioMaster(1033, 1200);  // 167ms late
+  EXPECT_TRUE(d.drop_frame);
   EXPECT_EQ(d.wait_ms, 0);
 }
 
