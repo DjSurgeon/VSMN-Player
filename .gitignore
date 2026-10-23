@@ -37,3 +37,7 @@ htmlcov/
 TASK_SPEC.md
 scratch/
 build_release_new/
+data/
+references/
+build/lib/
+

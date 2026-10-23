@@ -9,7 +9,7 @@ if [ ! -f TASK_SPEC.md ]; then
 fi
 
 PROMPT=$(cat TASK_SPEC.md)
-MODEL=$(jq -r .model opencode.json)
+MODEL=$(jq -r .model opencode.json | sed 's|^openrouter/||')
 
 if [ -z "$OPENROUTER_API_KEY" ]; then
   echo "Error: OPENROUTER_API_KEY is not set in environment"
