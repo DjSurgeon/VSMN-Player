@@ -26,6 +26,7 @@ class ClockPacer {
   int64_t basePts() const noexcept;
 
   PacingDecision evaluate(int64_t pts_ms, std::chrono::steady_clock::time_point now) noexcept;
+  PacingDecision evaluateAudioMaster(int64_t video_pts_ms, int64_t audio_pts_ms) noexcept;
 
   bool wait(int64_t wait_ms, const std::atomic<bool>& stop_flag) const noexcept;
 

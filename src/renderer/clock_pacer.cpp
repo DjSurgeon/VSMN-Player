@@ -47,6 +47,27 @@ ClockPacer::PacingDecision ClockPacer::evaluate(
   return {wait_ms, false};
 }
 
+ClockPacer::PacingDecision ClockPacer::evaluateAudioMaster(int64_t video_pts_ms,
+                                                           int64_t audio_pts_ms) noexcept {
+  int64_t diff = video_pts_ms - audio_pts_ms;
+
+  if (std::abs(diff) > discontinuity_threshold_ms_) {
+    return {0, true};
+  }
+
+  // Deadband: within +/- 20ms (1 frame duration), maintain smooth cadence
+  if (std::abs(diff) <= 20) {
+    return {0, false};
+  }
+
+  if (diff > 0) {
+    int64_t wait_ms = std::min<int64_t>(diff, max_wait_ms_);
+    return {wait_ms, false};
+  }
+
+  return {0, false};
+}
+
 bool ClockPacer::wait(int64_t wait_ms, const std::atomic<bool>& stop_flag) const noexcept {
   if (stop_flag.load(std::memory_order_acquire)) {
     return false;

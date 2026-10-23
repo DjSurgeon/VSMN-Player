@@ -239,9 +239,17 @@ int main(int argc, char* argv[]) {
     }
 
     if (!headless && gl_renderer && gl_renderer->isContextActive()) {
-      auto decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
-      if (!clock_pacer.wait(decision.wait_ms, g_stop_flag)) {
-        break;
+      ClockPacer::PacingDecision decision;
+      if (audio_renderer && audio_renderer->getCurrentAudioPtsMs() >= 0) {
+        decision = clock_pacer.evaluateAudioMaster(pts_ms, audio_renderer->getCurrentAudioPtsMs());
+      } else {
+        decision = clock_pacer.evaluate(pts_ms, std::chrono::steady_clock::now());
+      }
+
+      if (decision.wait_ms > 0) {
+        if (!clock_pacer.wait(decision.wait_ms, g_stop_flag)) {
+          break;
+        }
       }
 
       gl_renderer->render(std::move(frame));

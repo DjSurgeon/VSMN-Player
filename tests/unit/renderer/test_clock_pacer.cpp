@@ -96,3 +96,36 @@ TEST(ClockPacerTest, WaitAccurateDuration) {
   EXPECT_GE(elapsed_ms, 19);
   EXPECT_LE(elapsed_ms, 35);
 }
+
+
+TEST(ClockPacerTest, EvaluateAudioMasterWithinDeadbandReturnsZeroWait) {
+  ClockPacer pacer(100, 1000);
+  EXPECT_EQ(pacer.evaluateAudioMaster(1000, 1000).wait_ms, 0);
+  EXPECT_EQ(pacer.evaluateAudioMaster(1015, 1000).wait_ms, 0);
+  EXPECT_EQ(pacer.evaluateAudioMaster(985, 1000).wait_ms, 0);
+}
+
+TEST(ClockPacerTest, EvaluateAudioMasterVideoAheadReturnsWaitClamped) {
+  ClockPacer pacer(100, 1000);
+  auto d1 = pacer.evaluateAudioMaster(1050, 1000);
+  EXPECT_FALSE(d1.discontinuity);
+  EXPECT_EQ(d1.wait_ms, 50);
+
+  auto d2 = pacer.evaluateAudioMaster(1300, 1000);
+  EXPECT_FALSE(d2.discontinuity);
+  EXPECT_EQ(d2.wait_ms, 100);  // Clamped to max_wait_ms
+}
+
+TEST(ClockPacerTest, EvaluateAudioMasterVideoBehindReturnsZeroWait) {
+  ClockPacer pacer(100, 1000);
+  auto d = pacer.evaluateAudioMaster(950, 1000);
+  EXPECT_FALSE(d.discontinuity);
+  EXPECT_EQ(d.wait_ms, 0);
+}
+
+TEST(ClockPacerTest, EvaluateAudioMasterDiscontinuityDetected) {
+  ClockPacer pacer(100, 500);
+  auto d = pacer.evaluateAudioMaster(2000, 1000);
+  EXPECT_TRUE(d.discontinuity);
+  EXPECT_EQ(d.wait_ms, 0);
+}

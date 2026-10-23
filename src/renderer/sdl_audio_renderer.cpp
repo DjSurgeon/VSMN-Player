@@ -220,7 +220,10 @@ int64_t SdlAudioRenderer::getCurrentAudioPtsMs() const noexcept {
   uint64_t base_samples = impl_->base_samples_played.load(std::memory_order_relaxed);
   uint64_t played_since_base =
       current_samples >= base_samples ? (current_samples - base_samples) : 0;
-  return base_pts + static_cast<int64_t>((played_since_base * 1000) / freq);
+  int64_t raw_pts = base_pts + static_cast<int64_t>((played_since_base * 1000) / freq);
+  // Subtract hardware DMA buffer transit latency (~2048 samples = 42.7ms at 48kHz)
+  int64_t dma_delay_ms = (2048 * 1000) / freq;
+  return (raw_pts > dma_delay_ms) ? (raw_pts - dma_delay_ms) : raw_pts;
 }
 
 int SdlAudioRenderer::channels() const noexcept {
