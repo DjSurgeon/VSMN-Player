@@ -54,15 +54,29 @@ bool ClockPacer::wait(int64_t wait_ms, const std::atomic<bool>& stop_flag) const
   if (wait_ms <= 0) {
     return true;
   }
-  int64_t remaining = wait_ms;
-  while (remaining > 0) {
+
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms);
+
+  while (std::chrono::steady_clock::now() < deadline) {
     if (stop_flag.load(std::memory_order_acquire)) {
       return false;
     }
-    int64_t slice = std::min<int64_t>(remaining, 10);
-    std::this_thread::sleep_for(std::chrono::milliseconds(slice));
-    remaining -= slice;
+
+    auto remaining_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                            deadline - std::chrono::steady_clock::now())
+                            .count();
+
+    if (remaining_us <= 200) {
+      break;
+    }
+
+    if (remaining_us > 3000) {
+      std::this_thread::sleep_for(std::chrono::microseconds(remaining_us - 1500));
+    } else {
+      std::this_thread::yield();
+    }
   }
+
   return !stop_flag.load(std::memory_order_acquire);
 }
 

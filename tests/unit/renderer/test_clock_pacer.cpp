@@ -75,3 +75,24 @@ TEST(ClockPacerTest, ResetRestoresUnstartedState) {
   EXPECT_FALSE(pacer.isStarted());
   EXPECT_EQ(pacer.basePts(), 0);
 }
+
+
+TEST(ClockPacerTest, WaitZeroReturnsTrueImmediately) {
+  std::atomic<bool> stop_flag{false};
+  ClockPacer pacer;
+  EXPECT_TRUE(pacer.wait(0, stop_flag));
+  EXPECT_TRUE(pacer.wait(-10, stop_flag));
+}
+
+TEST(ClockPacerTest, WaitAccurateDuration) {
+  std::atomic<bool> stop_flag{false};
+  ClockPacer pacer;
+  auto start = std::chrono::steady_clock::now();
+  bool ok = pacer.wait(20, stop_flag);
+  auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - start)
+                        .count();
+  EXPECT_TRUE(ok);
+  EXPECT_GE(elapsed_ms, 19);
+  EXPECT_LE(elapsed_ms, 35);
+}

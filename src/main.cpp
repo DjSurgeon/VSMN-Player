@@ -103,7 +103,7 @@ int main(int argc, char* argv[]) {
   orchestrator.start(url);
   auto& segment_queue = orchestrator.getQueue();
 
-  PtsFrameBuffer video_buffer(64);
+  PtsFrameBuffer video_buffer(256);
   AVSyncController sync_controller;
 
   if (headless && std::getenv("SDL_AUDIODRIVER") == nullptr) {
@@ -120,7 +120,7 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<OpenGLRenderer> gl_renderer;
   if (!headless) {
     try {
-      gl_renderer = std::make_unique<OpenGLRenderer>(1280, 720, false, true, true);
+      gl_renderer = std::make_unique<OpenGLRenderer>(1280, 720, false, false, true);
     } catch (const std::exception& e) {
       std::cerr << "[video] Display warning: " << e.what() << ", falling back to headless\n";
       headless = true;
@@ -198,6 +198,7 @@ int main(int argc, char* argv[]) {
   auto start_time = std::chrono::steady_clock::now();
   auto last_stats = start_time;
   size_t frames_rendered = 0;
+  size_t last_frames_rendered = 0;
   ClockPacer clock_pacer(100, 1000);
 
   while (!g_stop_flag.load(std::memory_order_acquire)) {
@@ -216,11 +217,9 @@ int main(int argc, char* argv[]) {
         break;
       }
 
-      if (!sync_controller.shouldDropVideoFrame(pts_ms)) {
-        sync_controller.updateVideoPts(pts_ms);
-        gl_renderer->render(std::move(frame));
-        frames_rendered++;
-      }
+      sync_controller.updateVideoPts(pts_ms);
+      gl_renderer->render(std::move(frame));
+      frames_rendered++;
     } else {
       sync_controller.updateVideoPts(pts_ms);
       frames_rendered++;
@@ -228,16 +227,17 @@ int main(int argc, char* argv[]) {
     }
 
     auto now = std::chrono::steady_clock::now();
-    if (std::chrono::duration_cast<std::chrono::seconds>(now - last_stats).count() >= 1) {
-      double elapsed_sec =
-          static_cast<double>(
-              std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time).count()) /
-          1000.0;
-      double fps = elapsed_sec > 0.0 ? static_cast<double>(frames_rendered) / elapsed_sec : 0.0;
+    double stat_elapsed = std::chrono::duration<double>(now - last_stats).count();
+    if (stat_elapsed >= 1.0) {
+      double fps = stat_elapsed > 0.0
+                       ? static_cast<double>(frames_rendered - last_frames_rendered) / stat_elapsed
+                       : 0.0;
+      last_frames_rendered = frames_rendered;
       int64_t sync_err = sync_controller.calculateSyncErrorMs();
+      uint64_t underruns = audio_renderer ? audio_renderer->getAudioStats().buffer_underruns : 0;
       std::cout << "\r[playback] Frames: " << frames_rendered << " | FPS: " << std::fixed
                 << std::setprecision(1) << fps << " | Queue: " << segment_queue.size()
-                << " | SyncErr: " << sync_err << "ms" << std::flush;
+                << " | SyncErr: " << sync_err << "ms | Underruns: " << underruns << std::flush;
       last_stats = now;
     }
   }
