@@ -81,6 +81,7 @@ class IAudioRenderer {
    * @return PTS in ms, or -1 if no audio frames played yet.
    */
   virtual int64_t getCurrentAudioPtsMs() const noexcept { return -1; }
+  virtual void resetAudioClock(int64_t) noexcept {}
 };
 
 }  // namespace iptv::renderer

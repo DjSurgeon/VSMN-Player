@@ -28,6 +28,8 @@ class SdlAudioRenderer::Impl {
   std::atomic<uint64_t> frames_rendered{0};
   std::atomic<int64_t> base_pts_ms{-1};
   std::atomic<uint64_t> base_samples_played{0};
+  std::atomic<int64_t> last_callback_pts_ms{-1};
+  std::atomic<uint64_t> last_callback_steady_ns{0};
   int requested_sample_rate{48000};
   int requested_channels{2};
 
@@ -63,6 +65,24 @@ void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int le
   if (result.silence_samples > 0 && impl->is_playing.load(std::memory_order_relaxed)) {
     impl->buffer_underruns.fetch_add(1, std::memory_order_relaxed);
   }
+
+  // Update last callback PTS and steady clock for wall-clock extrapolation
+  int64_t base_pts = impl->base_pts_ms.load(std::memory_order_acquire);
+  if (base_pts >= 0) {
+    int freq = impl->obtained_spec.freq > 0 ? impl->obtained_spec.freq : 48000;
+    uint64_t current_samples = impl->samples_played.load(std::memory_order_acquire);
+    uint64_t base_samples = impl->base_samples_played.load(std::memory_order_relaxed);
+    uint64_t played_since_base =
+        current_samples >= base_samples ? (current_samples - base_samples) : 0;
+    int64_t current_pts = base_pts + static_cast<int64_t>((played_since_base * 1000) / freq);
+
+    impl->last_callback_pts_ms.store(current_pts, std::memory_order_release);
+
+    auto now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count();
+    impl->last_callback_steady_ns.store(now_ns, std::memory_order_release);
+  }
 }
 
 void SdlAudioRenderer::Impl::closeDevice() noexcept {
@@ -73,6 +93,7 @@ void SdlAudioRenderer::Impl::closeDevice() noexcept {
     is_playing.store(false, std::memory_order_relaxed);
   }
   if (ring_buffer) {
+    ring_buffer->abort();
     ring_buffer->clear();
   }
   base_pts_ms.store(-1, std::memory_order_relaxed);
@@ -107,9 +128,9 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   requested_channels = channels;
 
   const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
-  // Buffer capacity: ~4 seconds at 48kHz (approx 768,000 bytes for stereo S16)
+  // Buffer capacity: ~8 seconds at 48kHz (approx 1,536,000 bytes for stereo S16)
   const size_t buffer_capacity_bytes =
-      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 15 * bytes_per_frame;
+      static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 8 * bytes_per_frame;
   ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame,
                                                            OverflowPolicy::DropOldest);
 
@@ -184,6 +205,7 @@ void SdlAudioRenderer::stop() {
   if (impl_ && impl_->device_id != 0) {
     SDL_PauseAudioDevice(impl_->device_id, 1);
     if (impl_->ring_buffer) {
+      impl_->ring_buffer->abort();
       impl_->ring_buffer->clear();
     }
     impl_->base_pts_ms.store(-1, std::memory_order_relaxed);
@@ -211,19 +233,31 @@ int64_t SdlAudioRenderer::getCurrentAudioPtsMs() const noexcept {
   if (!impl_ || impl_->device_id == 0) {
     return -1;
   }
-  int64_t base_pts = impl_->base_pts_ms.load(std::memory_order_acquire);
-  if (base_pts < 0) {
+  int64_t pts = impl_->last_callback_pts_ms.load(std::memory_order_acquire);
+  if (pts < 0) {
     return -1;
   }
+  uint64_t t0 = impl_->last_callback_steady_ns.load(std::memory_order_acquire);
+  uint64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                     std::chrono::steady_clock::now().time_since_epoch())
+                     .count();
+  int64_t elapsed_ms = (now > t0) ? static_cast<int64_t>((now - t0) / 1000000) : 0;
+  // Clamp elapsed_ms to callback period (e.g. max 100ms) to avoid runaway if callback stalls
+  elapsed_ms = std::min<int64_t>(elapsed_ms, 100);
   int freq = impl_->obtained_spec.freq > 0 ? impl_->obtained_spec.freq : 48000;
-  uint64_t current_samples = impl_->samples_played.load(std::memory_order_acquire);
-  uint64_t base_samples = impl_->base_samples_played.load(std::memory_order_relaxed);
-  uint64_t played_since_base =
-      current_samples >= base_samples ? (current_samples - base_samples) : 0;
-  int64_t raw_pts = base_pts + static_cast<int64_t>((played_since_base * 1000) / freq);
-  // Subtract hardware DMA buffer transit latency (~2048 samples = 42.7ms at 48kHz)
   int64_t dma_delay_ms = (2048 * 1000) / freq;
-  return (raw_pts > dma_delay_ms) ? (raw_pts - dma_delay_ms) : raw_pts;
+  return pts + elapsed_ms - dma_delay_ms;
+}
+
+void SdlAudioRenderer::resetAudioClock(int64_t new_base_pts_ms) noexcept {
+  if (impl_) {
+    impl_->base_pts_ms.store(new_base_pts_ms, std::memory_order_release);
+    impl_->base_samples_played.store(impl_->samples_played.load(std::memory_order_acquire),
+                                     std::memory_order_release);
+    if (impl_->ring_buffer) {
+      impl_->ring_buffer->clear();
+    }
+  }
 }
 
 int SdlAudioRenderer::channels() const noexcept {

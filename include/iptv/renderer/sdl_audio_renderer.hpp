@@ -7,6 +7,7 @@
  * Encapsulates SDL_AudioDeviceID and SDL subsystem refcounting using Pimpl idiom.
  * Fully move-only, preventing any accidental audio device duplication.
  */
+#include <chrono>
 #include <memory>
 
 #include "iptv/renderer/i_audio_renderer.hpp"
@@ -98,6 +99,7 @@ class SdlAudioRenderer : public IAudioRenderer {
    */
   AudioRendererStats getAudioStats() const override;
   int64_t getCurrentAudioPtsMs() const noexcept override;
+  void resetAudioClock(int64_t new_base_pts_ms) noexcept override;
 
   /**
    * @brief Checks if the audio device is currently open.
