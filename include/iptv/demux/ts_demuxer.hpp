@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace iptv::demux {
@@ -33,6 +34,43 @@ struct DemuxedPacket {
    *        decoded. Essential for B-frame reordering correctness.
    */
   int64_t dts;
+};
+
+/**
+ * @brief Result of demuxing a TS data block, including packet streams and
+ *        detected codec names from AVCodecParameters.
+ *
+ * Contains the demuxed packets, video/audio stream indices, and the
+ * codec name strings identified from the stream's codecpar.
+ */
+struct DemuxResult {
+  /**
+   * @brief Vector of demuxed elementary stream packets.
+   *        One packet per TS frame/group found in the input data.
+   */
+  std::vector<DemuxedPacket> packets;
+  /**
+   * @brief Index of the video stream within the TS, if found.
+   *        Set to -1 when no video stream is present.
+   */
+  int video_stream_index{-1};
+  /**
+   * @brief Index of the audio stream within the TS, if found.
+   *        Set to -1 when no audio stream is present.
+   */
+  int audio_stream_index{-1};
+  /**
+   * @brief Detected video codec name (e.g., "h264", "hevc").
+   *        Empty string when no video stream or codec ID is unknown.
+   *        Falls back to "h264" at the caller site if empty.
+   */
+  std::string video_codec;
+  /**
+   * @brief Detected audio codec name (e.g., "aac", "mp3").
+   *        Empty string when no audio stream or codec ID is unknown.
+   *        Falls back to "aac" at the caller site if empty.
+   */
+  std::string audio_codec;
 };
 
 /**
@@ -78,6 +116,19 @@ class TsDemuxer {
   std::vector<DemuxedPacket> demux(std::span<const uint8_t> ts_data,
                                    int* video_stream_index = nullptr,
                                    int* audio_stream_index = nullptr);
+
+  /**
+   * @brief Demuxes a TS data block and detects codec names from stream.
+   * @param ts_data Raw MPEG-TS bytes to demux.
+   * @return DemuxResult containing packets, stream indices, and detected
+   *         codec names from AVCodecParameters.
+   *
+   * For each stream found by ffmetadata, the codec name is resolved via
+   * avcodec_get_name(stream->codecpar->codec_id). If the codec ID is
+   * AV_CODEC_ID_NONE or the name is "none", the corresponding codec
+   * string is left empty (caller site applies fallback to "h264"/"aac").
+   */
+  DemuxResult demuxExtended(std::span<const uint8_t> ts_data);
 };
 
 }  // namespace iptv::demux

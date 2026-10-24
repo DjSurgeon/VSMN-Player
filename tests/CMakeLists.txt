@@ -11,6 +11,7 @@
 find_package(httplib REQUIRED)
 add_executable(unit_tests
     unit/test_sanity.cpp
+    unit/demux/test_ts_demuxer.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
@@ -25,6 +26,7 @@ add_executable(unit_tests
     unit/concurrency/test_concurrent_queue.cpp
     unit/concurrency/test_concurrent_queue_cancellation.cpp
     unit/concurrency/test_concurrent_queue_stress.cpp
+    unit/demux/test_ts_demuxer.cpp
     unit/decoder/mpeg4_source.cpp
     unit/decoder/aac_source.cpp
     unit/decoder/test_decoder_interfaces.cpp

@@ -38,7 +38,7 @@ struct PacketDeleter {
 };
 
 struct AvioContextDeleter {
-  void operator()(AVIOContext* ctx) const noexcept { avio_context_free(&ctx); }
+  void operator()(AVIOContext* ctx) const noexcept { avio_context_free(&ctx); };
 };
 
 using FormatCtxPtr = std::unique_ptr<AVFormatContext, FormatContextDeleter>;
@@ -46,8 +46,6 @@ using CodecCtxPtr = std::unique_ptr<AVCodecContext, CodecContextDeleter>;
 using FramePtr = std::unique_ptr<AVFrame, FrameDeleter>;
 using PacketPtr = std::unique_ptr<AVPacket, PacketDeleter>;
 using AvioPtr = std::unique_ptr<AVIOContext, AvioContextDeleter>;
-
-// ─── MPEG-TS demuxer ─────────────────────────────────────────────────────────
 
 struct DemuxState {
   const uint8_t* data;
@@ -67,19 +65,22 @@ int readFromBuffer(void* opaque, uint8_t* buf, int buf_size) {
   return static_cast<int>(to_read);
 }
 
+// ─── MPEG-TS demuxer ───────────────────────────────────────────────────────
+
 }  // anonymous namespace
 
 namespace iptv::demux {
 
 
-std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
-                                            int* video_stream_index, int* audio_stream_index) {
+DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
+  DemuxResult result;
   av_log_set_level(AV_LOG_ERROR);
-  if (video_stream_index)
-    *video_stream_index = -1;
-  if (audio_stream_index)
-    *audio_stream_index = -1;
 
+  if (ts_data.empty()) {
+    return result;
+  }
+
+  // Set up AVIO and AVFormatContext
   DemuxState demux_state{ts_data.data(), ts_data.size(), 0};
 
   int buf_size = 32768;
@@ -116,19 +117,29 @@ std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
     throw std::runtime_error("Failed to find stream info");
   }
 
-  // Find video/audio stream indices
+  // Scan streams: set video/audio indices and codec names
   for (unsigned int i = 0; i < fmt_ctx->nb_streams; ++i) {
     AVStream* stream = fmt_ctx->streams[i];
-    if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && video_stream_index &&
-        *video_stream_index == -1) {
-      *video_stream_index = static_cast<int>(i);
-    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && audio_stream_index &&
-               *audio_stream_index == -1) {
-      *audio_stream_index = static_cast<int>(i);
+    if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && result.video_stream_index == -1) {
+      result.video_stream_index = static_cast<int>(i);
+      if (stream->codecpar->codec_id != AV_CODEC_ID_NONE) {
+        const char* name = avcodec_get_name(stream->codecpar->codec_id);
+        if (name && std::strcmp(name, "none") != 0) {
+          result.video_codec = name;
+        }
+      }
+    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && result.audio_stream_index == -1) {
+      result.audio_stream_index = static_cast<int>(i);
+      if (stream->codecpar->codec_id != AV_CODEC_ID_NONE) {
+        const char* name = avcodec_get_name(stream->codecpar->codec_id);
+        if (name && std::strcmp(name, "none") != 0) {
+          result.audio_codec = name;
+        }
+      }
     }
   }
 
-  std::vector<DemuxedPacket> packets;
+  // Read frames via av_read_frame, convert PTS/DTS to microseconds {1, 1000000}
   PacketPtr pkt(av_packet_alloc());
   if (!pkt) {
     throw std::runtime_error("Failed to allocate packet");
@@ -152,11 +163,28 @@ std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
       dp.dts = AV_NOPTS_VALUE;
     }
 
-    packets.push_back(std::move(dp));
+    result.packets.push_back(std::move(dp));
     av_packet_unref(pkt.get());
   }
 
-  return packets;
+  return result;
+}
+
+
+std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
+                                              int* video_stream_index, int* audio_stream_index) {
+  av_log_set_level(AV_LOG_ERROR);
+  if (video_stream_index)
+    *video_stream_index = -1;
+  if (audio_stream_index)
+    *audio_stream_index = -1;
+
+  auto res = demuxExtended(ts_data);
+  if (video_stream_index)
+    *video_stream_index = res.video_stream_index;
+  if (audio_stream_index)
+    *audio_stream_index = res.audio_stream_index;
+  return std::move(res.packets);
 }
 
 }  // namespace iptv::demux
