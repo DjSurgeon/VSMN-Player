@@ -20,6 +20,7 @@ add_executable(unit_tests
     unit/manifest/test_playlist_parse_result.cpp
     unit/manifest/test_playlist_attribute_scanner.cpp
     unit/manifest/test_playlist_m3u8_parser.cpp
+    unit/manifest/test_playlist_edge_cases.cpp
     unit/concurrency/concurrent_queue_fixture.cpp
     unit/concurrency/test_concurrent_queue.cpp
     unit/concurrency/test_concurrent_queue_cancellation.cpp
@@ -46,6 +47,7 @@ add_executable(unit_tests
     unit/renderer/test_yuv_texture_manager.cpp
     unit/renderer/test_sdl_audio_renderer.cpp
     unit/renderer/test_audio_ring_buffer.cpp
+    unit/renderer/test_audio_video_sync_stress.cpp
     unit/renderer/test_av_sync_controller.cpp
     unit/renderer/test_clock_pacer.cpp
 )
@@ -62,6 +64,7 @@ add_executable(integration_tests
     integration/test_network_subsystem.cpp
     integration/test_network_metrics.cpp
     integration/test_pipeline_integration.cpp
+    integration/test_hls_live_mock_server.cpp
 )
 target_include_directories(integration_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(integration_tests PRIVATE GTest::gmock GTest::gtest_main iptv_core project_config httplib::httplib)
