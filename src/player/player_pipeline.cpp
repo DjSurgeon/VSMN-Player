@@ -124,29 +124,24 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       if (!bundle.has_value()) { if (st.stop_requested()) break; std::this_thread::yield(); continue; }
       auto res = impl->demuxer_.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
 
-      bool vc = false, ac = false;
       if (res.audio_codec.empty() || std::strcmp(res.audio_codec.c_str(), "none") == 0) {
         if (!impl->audio_decoder_) {
           impl->audio_decoder_ = std::make_unique<FFmpegAudioDecoder>("aac");
           impl->current_audio_codec_ = "aac";
-          ac = true;
         }
       } else if (res.audio_codec != impl->current_audio_codec_) {
         impl->audio_decoder_ = std::make_unique<FFmpegAudioDecoder>(res.audio_codec);
         impl->current_audio_codec_ = res.audio_codec;
-        ac = true;
       }
 
       if (res.video_codec.empty() || std::strcmp(res.video_codec.c_str(), "none") == 0) {
         if (!impl->video_decoder_) {
           impl->video_decoder_ = std::make_unique<FFmpegDecoder>("h264");
           impl->current_video_codec_ = "h264";
-          vc = true;
         }
       } else if (res.video_codec != impl->current_video_codec_) {
         impl->video_decoder_ = std::make_unique<FFmpegDecoder>(res.video_codec);
         impl->current_video_codec_ = res.video_codec;
-        vc = true;
       }
 
       for (auto& pkt : res.packets) {
