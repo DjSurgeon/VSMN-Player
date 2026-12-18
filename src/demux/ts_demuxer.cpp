@@ -80,6 +80,23 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     return result;
   }
 
+  // Skip optional ID3v2 header (HLS Packed Audio RFC 8216 §3.4)
+  if (ts_data.size() >= 10 && ts_data[0] == 'I' && ts_data[1] == 'D' && ts_data[2] == '3') {
+    const size_t id3_size = 10u + (static_cast<size_t>(ts_data[6] & 0x7Fu) << 21u) +
+                            (static_cast<size_t>(ts_data[7] & 0x7Fu) << 14u) +
+                            (static_cast<size_t>(ts_data[8] & 0x7Fu) << 7u) +
+                            static_cast<size_t>(ts_data[9] & 0x7Fu);
+    if (id3_size >= ts_data.size()) {
+      return result;
+    }
+    ts_data = ts_data.subspan(id3_size);
+  }
+
+  const AVInputFormat* input_fmt = nullptr;
+  if (ts_data.size() >= 2 && ts_data[0] == 0xFF && (ts_data[1] & 0xF0) == 0xF0) {
+    input_fmt = av_find_input_format("aac");
+  }
+
   // Set up AVIO and AVFormatContext
   DemuxState demux_state{ts_data.data(), ts_data.size(), 0};
 
@@ -106,7 +123,7 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
   fmt_ctx->flags |= AVFMT_FLAG_CUSTOM_IO;
 
   AVFormatContext* raw_fmt_ptr = fmt_ctx.release();
-  int ret = avformat_open_input(&raw_fmt_ptr, nullptr, nullptr, nullptr);
+  int ret = avformat_open_input(&raw_fmt_ptr, nullptr, input_fmt, nullptr);
   fmt_ctx.reset(raw_fmt_ptr);
   if (ret < 0) {
     throw std::runtime_error("Failed to open input format context");
