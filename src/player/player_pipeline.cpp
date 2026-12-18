@@ -123,7 +123,12 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto bundle = segment_queue.pop(st);
       if (!bundle.has_value()) { if (st.stop_requested()) break; std::this_thread::yield(); continue; }
-      auto res = impl->demuxer_.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
+      iptv::demux::DemuxResult res;
+      try {
+        res = impl->demuxer_.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
+      } catch (const std::exception&) {
+        continue;
+      }
 
       if (res.audio_codec.empty() || std::strcmp(res.audio_codec.c_str(), "none") == 0) {
         if (!impl->audio_decoder_) {
