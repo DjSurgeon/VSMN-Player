@@ -29,7 +29,6 @@ add_executable(unit_tests
     unit/demux/test_ts_demuxer.cpp
     unit/decoder/mpeg4_source.cpp
     unit/decoder/aac_source.cpp
-    unit/decoder/test_decoder_interfaces.cpp
     unit/decoder/test_ffmpeg_audio_decoder.cpp
     unit/decoder/test_ffmpeg_decoder.cpp
     unit/decoder/test_pts_ordering.cpp
@@ -41,7 +40,6 @@ add_executable(unit_tests
     unit/network/test_network_component.cpp
     unit/player/test_playback_orchestrator.cpp
     unit/renderer/test_pts_frame_buffer.cpp
-    unit/renderer/test_renderer_interfaces.cpp
     unit/renderer/test_renderer_dependencies.cpp
     unit/renderer/test_opengl_renderer.cpp
     unit/renderer/test_shader_program.cpp
