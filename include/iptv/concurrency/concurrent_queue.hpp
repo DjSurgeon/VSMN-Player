@@ -21,8 +21,8 @@ namespace iptv {
 template <typename T>
 class ConcurrentQueue {
  public:
-  ConcurrentQueue() = default;
-  ~ConcurrentQueue() = default;
+  explicit ConcurrentQueue(std::size_t max_capacity = 0) : max_capacity_(max_capacity) {}
+  ~ConcurrentQueue() { abort(); }
 
   // Delete copy semantics
   ConcurrentQueue(const ConcurrentQueue&) = delete;
@@ -39,7 +39,13 @@ class ConcurrentQueue {
    * transit without copying their payload bytes.
    */
   void push(T item) {
-    std::scoped_lock lock(mutex_);
+    std::unique_lock lock(mutex_);
+    if (max_capacity_ > 0) {
+      cv_not_full_.wait(lock, [this] { return aborted_ || queue_.size() < max_capacity_; });
+    }
+    if (aborted_) {
+      return;
+    }
     queue_.push(std::move(item));
     cv_.notify_one();
   }
@@ -64,6 +70,7 @@ class ConcurrentQueue {
 
     T item = std::move(queue_.front());
     queue_.pop();
+    cv_not_full_.notify_one();
     return item;
   }
 
@@ -82,6 +89,7 @@ class ConcurrentQueue {
     }
     T item = std::move(queue_.front());
     queue_.pop();
+    cv_not_full_.notify_one();
     return item;
   }
 
@@ -108,12 +116,23 @@ class ConcurrentQueue {
     std::scoped_lock lock(mutex_);
     std::queue<T> empty_queue;
     std::swap(queue_, empty_queue);
+    cv_not_full_.notify_all();
+  }
+
+  void abort() {
+    std::scoped_lock lock(mutex_);
+    aborted_ = true;
+    cv_.notify_all();
+    cv_not_full_.notify_all();
   }
 
  private:
   mutable std::mutex mutex_;
   std::condition_variable_any cv_;
+  std::condition_variable cv_not_full_;
   std::queue<T> queue_;
+  std::size_t max_capacity_{0};
+  bool aborted_{false};
 };
 
 }  // namespace iptv
