@@ -8,7 +8,7 @@
 
 #include <memory>
 
-#include "iptv/renderer/i_video_renderer.hpp"
+#include "iptv/decoder/decoded_frame.hpp"
 #include "iptv/renderer/renderer_types.hpp"
 
 namespace iptv::renderer {
@@ -21,7 +21,7 @@ namespace iptv::renderer {
  * visibility.
  * @inheritDoc
  */
-class OpenGLRenderer : public IVideoRenderer {
+class OpenGLRenderer {
  public:
   /**
    * @brief Constructs an OpenGLRenderer with specified display parameters.
@@ -38,7 +38,7 @@ class OpenGLRenderer : public IVideoRenderer {
    * @brief Destructs the OpenGLRenderer and releases the OpenGL context and resources.
    * @note Thread-safe. Destruction is deferred to the render thread if necessary.
    */
-  ~OpenGLRenderer() override;
+  ~OpenGLRenderer();
 
   OpenGLRenderer(const OpenGLRenderer&) = delete;
   OpenGLRenderer& operator=(const OpenGLRenderer&) = delete;
@@ -68,19 +68,19 @@ class OpenGLRenderer : public IVideoRenderer {
    * parameters.
    * @note Destroys the existing context before creating a new one.
    */
-  void initialize(int width, int height, double framerate) override;
+  void initialize(int width, int height, double framerate);
   /**
    * @brief Renders a decoded video frame.
    * @param[in] frame The decoded video frame to render.
    * @note The frame ownership is transferred; the renderer copies required data internally.
    */
-  void render(decoder::DecodedFrame frame) override;
+  void render(decoder::DecodedFrame frame);
   /**
    * @brief Returns performance statistics for the video renderer.
    * @return Statistics object containing frame counts, drop rates, and timing information.
    * @note Thread-safe. Returns the latest recorded statistics.
    */
-  VideoRendererStats getVideoStats() const override;
+  VideoRendererStats getVideoStats() const;
 
   /**
    * @brief Checks if the OpenGL rendering context is currently active.
@@ -88,7 +88,7 @@ class OpenGLRenderer : public IVideoRenderer {
    * @note This function is side-effect free and does not modify renderer state.
    */
   bool isContextActive() const noexcept;
-  bool shouldClose() const noexcept override;
+  bool shouldClose() const noexcept;
 
  private:
   /**
