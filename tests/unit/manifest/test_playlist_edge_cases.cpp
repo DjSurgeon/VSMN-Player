@@ -195,3 +195,23 @@ TEST(PlaylistEdgeCasesTest, MissingTrailingNewline) {
     FAIL() << "Parser failed on missing trailing newline: " << result.error().message;
   }
 }
+
+TEST(PlaylistEdgeCasesTest, ParsesExtXMediaAudioRenditionsAndGroupId) {
+  const std::string manifest =
+      "#EXTM3U\n"
+      "#EXT-X-VERSION:4\n"
+      "#EXT-X-STREAM-INF:BANDWIDTH=5572050,RESOLUTION=1920x1080,FRAME-RATE=25.000,AUDIO=\"program_audio\"\n"
+      "Live_1080_5000k.m3u8\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE=\"ita\",NAME=\"Italiano\",AUTOSELECT=YES,DEFAULT=YES,GROUP-ID=\"program_audio\",URI=\"Live_aac128.m3u8\"\n";
+
+  auto result = iptv::manifest::M3u8Parser::parse({manifest});
+  ASSERT_TRUE(result.hasValue());
+  const auto& playlist = result.value();
+  ASSERT_EQ(playlist.variants.size(), 1u);
+  EXPECT_EQ(playlist.variants[0].audio_group_id, "program_audio");
+  ASSERT_EQ(playlist.audio_renditions.size(), 1u);
+  EXPECT_EQ(playlist.audio_renditions[0].group_id, "program_audio");
+  EXPECT_EQ(playlist.audio_renditions[0].uri, "Live_aac128.m3u8");
+  EXPECT_EQ(playlist.audio_renditions[0].language, "ita");
+  EXPECT_TRUE(playlist.audio_renditions[0].is_default);
+}
