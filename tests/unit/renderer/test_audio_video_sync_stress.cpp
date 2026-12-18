@@ -95,7 +95,6 @@ TEST(ClockPacerStressTest, WallClockExtrapolationContinuity) {
 
   // Advance simulated time by 250ms with zero new audio chunks
   // The extrapolated PTS should be 5000 + 250 = 5250ms
-  auto now2 = std::chrono::steady_clock::now();
   // Advance wall clock by 250ms - we can't easily advance steady_clock,
   // so instead we verify the base state logic:
   // basePts_ should be 5000, and the extrapolation logic should predict 5250ms
@@ -136,14 +135,14 @@ TEST(AudioRingBufferStressTest, RingBufferBurstAndStarvationStress) {
 
   // Verify capacity is respected (buffer should have dropped oldest or blocked,
   // depending on default policy which is DropOldest)
-  EXPECT_LE(buffer.available(), kCapacity)
+  EXPECT_LE(buffer.size(), kCapacity)
       << "Buffer available should not exceed capacity " << kCapacity;
-  EXPECT_GE(buffer.available(), 0)
+  EXPECT_GE(buffer.size(), 0)
       << "Buffer available should be non-negative";
 
   // Read back and verify availability accuracy
   for (int i = 0; i < kNumWrites; ++i) {
-    size_t available_before = buffer.available();
+    size_t available_before = buffer.size();
     std::vector<uint8_t> read_data(kWriteSize);
     auto result = buffer.read(std::span<uint8_t>{read_data});
 
@@ -153,7 +152,7 @@ TEST(AudioRingBufferStressTest, RingBufferBurstAndStarvationStress) {
         << "Remaining available should be non-negative after read";
 
     // After read, available should decrease
-    size_t available_after = buffer.available();
+    size_t available_after = buffer.size();
     EXPECT_LE(available_after, available_before)
         << "Available after read should not exceed available before read";
   }
@@ -186,7 +185,7 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   for (int t = 0; t < 2; ++t) {
     readers.emplace_back([&]() {
       std::vector<uint8_t> data(kWriteSize);
-      while (running.load() || buffer.available() > 0) {
+      while (running.load() || buffer.size() > 0) {
         auto res = buffer.read(std::span<uint8_t>{data});
         total_read += res.elements_read;
       }
@@ -213,6 +212,6 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
       << "Should have read some data";
 
   // Available should be consistent
-  EXPECT_GE(buffer.available(), 0u)
+  EXPECT_GE(buffer.size(), 0u)
       << "Available should be non-negative after all operations";
 }
