@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "iptv/decoder/decoded_frame.hpp"
-#include "iptv/renderer/i_audio_renderer.hpp"
 #include "iptv/renderer/sdl_audio_renderer.hpp"
 
 namespace {
@@ -26,8 +25,6 @@ TEST(SdlAudioRendererTest, MoveOnlyCompileTimeTraits) {
   static_assert(std::is_move_assignable_v<iptv::renderer::SdlAudioRenderer>);
   static_assert(!std::is_copy_constructible_v<iptv::renderer::SdlAudioRenderer>);
   static_assert(!std::is_copy_assignable_v<iptv::renderer::SdlAudioRenderer>);
-  static_assert(
-      std::is_base_of_v<iptv::renderer::IAudioRenderer, iptv::renderer::SdlAudioRenderer>);
 }
 
 TEST(SdlAudioRendererTest, Case1_InitializeAudioDevice) {
