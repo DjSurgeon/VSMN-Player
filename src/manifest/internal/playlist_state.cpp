@@ -66,6 +66,8 @@ void applyStreamInfAttributes(std::string_view attrs, PendingVariant& builder) n
       parseFrameRate(attr->value, builder);
     } else if (attr->key == "CODECS") {
       builder.variant.codecs = attr->value;
+    } else if (attr->key == "AUDIO") {
+      builder.variant.audio_group_id = attr->value;
     }
   }
 }
