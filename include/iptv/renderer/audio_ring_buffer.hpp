@@ -165,10 +165,6 @@ public:
         return buffer_.size() - size_;
     }
 
-    size_t available() const noexcept {
-        return size();
-    }
-
 private:
     static size_t alignDown(size_t value, size_t alignment) noexcept {
         return value - (value % alignment);
