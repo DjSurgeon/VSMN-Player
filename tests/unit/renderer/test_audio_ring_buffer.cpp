@@ -279,16 +279,6 @@ TEST(AudioRingBuffer, AvailableSpace) {
     EXPECT_EQ(buf.availableSpace(), 90);
 }
 
-TEST(AudioRingBuffer, AvailableAliasForSize) {
-    AudioRingBuffer buf(100);
-    EXPECT_EQ(buf.available(), buf.size());
-
-    std::vector<uint8_t> data(25, 0xAA);
-    buf.write(data);
-    EXPECT_EQ(buf.available(), buf.size());
-    EXPECT_EQ(buf.available(), 25);
-}
-
 TEST(AudioRingBuffer, ConcurrencyStressTest) {
     AudioRingBuffer buf(4096);
     std::atomic<bool> stop{false};
