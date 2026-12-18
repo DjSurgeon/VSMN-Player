@@ -44,3 +44,12 @@ TEST(TsDemuxerTest, EmptySpanResultHasNoPacketsOrStreams) {
   EXPECT_TRUE(result.audio_codec.empty());
   EXPECT_TRUE(result.packets.empty());
 }
+
+TEST(TsDemuxerTest, HandlesId3v2PrefixedEmptyPayloadSafely) {
+  iptv::demux::TsDemuxer demuxer;
+  // Valid 10-byte ID3v2.4 header declaring 0 payload bytes
+  std::vector<uint8_t> id3_only = {'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0};
+  auto result = demuxer.demuxExtended(std::span<const uint8_t>{id3_only});
+  EXPECT_TRUE(result.packets.empty());
+  EXPECT_EQ(result.audio_stream_index, -1);
+}
