@@ -11,7 +11,7 @@
 
 namespace iptv::renderer {
 
-// ponytail: concrete uint8_t DropOldest ring buffer; Block policy and template removed (YAGNI).
+// ponytail: concrete uint8_t DropOldest ring buffer (no template/Block). ceiling: single SDL2 byte-stream consumer. upgrade: re-add Block or template if a second audio backend or offline sink needs backpressure.
 
 struct AudioReadResult {
     size_t elements_read{0};
