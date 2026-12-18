@@ -26,7 +26,6 @@ extern "C" {
 #include "iptv/network/http_init.hpp"
 #include "iptv/network/network_component.hpp"
 #include "iptv/player/playback_orchestrator.hpp"
-#include "iptv/renderer/av_sync_controller.hpp"
 #include "iptv/renderer/clock_pacer.hpp"
 #include "iptv/renderer/opengl_renderer.hpp"
 #include "iptv/renderer/pts_frame_buffer.hpp"
@@ -42,7 +41,6 @@ using iptv::demux::TsDemuxer;
 using iptv::decoder::FFmpegAudioDecoder;
 using iptv::decoder::FFmpegDecoder;
 using iptv::renderer::PtsFrameBuffer;
-using iptv::renderer::AVSyncController;
 using iptv::renderer::SdlAudioRenderer;
 using iptv::renderer::OpenGLRenderer;
 using iptv::renderer::ClockPacer;
@@ -58,7 +56,6 @@ struct PlayerPipeline::Impl {
   std::string current_audio_codec_;
   std::string current_video_codec_;
   iptv::renderer::PtsFrameBuffer video_buffer_{64};
-  iptv::renderer::AVSyncController sync_controller_;
   std::unique_ptr<iptv::renderer::SdlAudioRenderer> audio_renderer_;
   std::unique_ptr<iptv::renderer::OpenGLRenderer> gl_renderer_;
   ConcurrentQueue<DemuxedPacket> video_packet_queue_;
@@ -231,15 +228,11 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
     auto f = std::move(*fo);
     int64_t pts_ms = (f.pts >= 0) ? f.pts / 1000 : 0;
-    impl->sync_controller_.updateVideoPts(pts_ms);
-    if (impl->audio_renderer_) {
-      int64_t ap = impl->audio_renderer_->getCurrentAudioPtsMs();
-      if (ap >= 0) impl->sync_controller_.updateAudioPts(ap);
-    }
-ClockPacer::PacingDecision dc;
-   int64_t ap2 = impl->audio_renderer_ ? impl->audio_renderer_->getCurrentAudioPtsMs() : -1;
-   if (ap2 >= 0) dc = cp.evaluateAudioMaster(pts_ms, ap2);
-   else dc = cp.evaluate(pts_ms, std::chrono::steady_clock::now());
+    int64_t ap2 = impl->audio_renderer_ ? impl->audio_renderer_->getCurrentAudioPtsMs() : -1;
+    int64_t se_ms = (ap2 >= 0) ? (pts_ms - ap2) : 0;
+    ClockPacer::PacingDecision dc = (ap2 >= 0)
+                                        ? cp.evaluateAudioMaster(pts_ms, ap2)
+                                        : cp.evaluate(pts_ms, std::chrono::steady_clock::now());
     if (dc.drop_frame) continue;
     if (dc.wait_ms > 0 && !cp.wait(dc.wait_ms, stop_flag)) break;
     if (!cfg.headless && impl->gl_renderer_ && impl->gl_renderer_->isContextActive()) {
@@ -254,7 +247,6 @@ ClockPacer::PacingDecision dc;
     if (se >= 1.0) {
       double fps = se > 0 ? double(fr - lfr) / se : 0;
       lfr = fr;
-      int64_t se_ms = impl->sync_controller_.calculateSyncErrorMs();
       uint64_t un = impl->audio_renderer_
                         ? impl->audio_renderer_->getAudioStats().buffer_underruns
                         : 0;
