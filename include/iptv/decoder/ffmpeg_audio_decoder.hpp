@@ -6,7 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "iptv/decoder/i_audio_decoder.hpp"
+#include "iptv/decoder/codec_info.hpp"
+#include "iptv/decoder/decoded_frame.hpp"
 
 namespace iptv::decoder {
 
@@ -21,7 +22,7 @@ namespace iptv::decoder {
  * A moved-from decoder holds no resources. Any subsequent call other than destruction or
  * reassignment throws std::logic_error instead of dereferencing a null implementation.
  */
-class FFmpegAudioDecoder : public IAudioDecoder {
+class FFmpegAudioDecoder {
  public:
   /**
    * @brief Constructs an audio decoder for the specified codec.
@@ -30,7 +31,7 @@ class FFmpegAudioDecoder : public IAudioDecoder {
    */
   explicit FFmpegAudioDecoder(const std::string& codec_hint);
 
-  ~FFmpegAudioDecoder() override;
+  ~FFmpegAudioDecoder();
 
   // Move-only semantics. Implemented in the source file where Impl is complete.
   FFmpegAudioDecoder(const FFmpegAudioDecoder&) = delete;
@@ -39,9 +40,9 @@ class FFmpegAudioDecoder : public IAudioDecoder {
   FFmpegAudioDecoder& operator=(FFmpegAudioDecoder&&) noexcept;
 
   std::vector<DecodedFrame> decode(std::span<const uint8_t> compressed_data, int64_t pts_us = -1,
-                                   int64_t dts_us = -1) override;
-  std::vector<DecodedFrame> flush() override;
-  CodecInfo getCodecInfo() const override;
+                                   int64_t dts_us = -1);
+  std::vector<DecodedFrame> flush();
+  CodecInfo getCodecInfo() const;
 
  private:
   struct Impl;
