@@ -55,10 +55,10 @@ struct PlayerPipeline::Impl {
   std::unique_ptr<iptv::decoder::FFmpegDecoder> video_decoder_;
   std::string current_audio_codec_;
   std::string current_video_codec_;
-  iptv::renderer::PtsFrameBuffer video_buffer_{64};
+  iptv::renderer::PtsFrameBuffer video_buffer_{20};
   std::unique_ptr<iptv::renderer::SdlAudioRenderer> audio_renderer_;
   std::unique_ptr<iptv::renderer::OpenGLRenderer> gl_renderer_;
-  ConcurrentQueue<DemuxedPacket> video_packet_queue_;
+  ConcurrentQueue<DemuxedPacket> video_packet_queue_{128};
   std::jthread demux_thread_;
   std::jthread video_decode_thread_;
   std::jthread timer_thread_;
@@ -76,6 +76,7 @@ void PlayerPipeline::stop() {
   if (pimpl_->video_decode_thread_.joinable()) pimpl_->video_decode_thread_.request_stop();
   if (pimpl_->timer_thread_.joinable()) pimpl_->timer_thread_.request_stop();
   pimpl_->video_buffer_.abort();
+  pimpl_->video_packet_queue_.abort();
   if (pimpl_->audio_renderer_) pimpl_->audio_renderer_->stop();
   if (pimpl_->orchestrator_) pimpl_->orchestrator_->stop();
   if (pimpl_->demux_thread_.joinable()) pimpl_->demux_thread_.join();
@@ -262,6 +263,7 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   if (impl->video_decode_thread_.joinable()) impl->video_decode_thread_.request_stop();
   if (impl->timer_thread_.joinable()) impl->timer_thread_.request_stop();
   impl->video_buffer_.abort();
+  impl->video_packet_queue_.abort();
   if (impl->audio_renderer_) impl->audio_renderer_->stop();
   if (impl->orchestrator_) impl->orchestrator_->stop();
   if (impl->demux_thread_.joinable()) impl->demux_thread_.join();
