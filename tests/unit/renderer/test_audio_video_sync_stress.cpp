@@ -124,12 +124,12 @@ TEST(AudioRingBufferStressTest, RingBufferBurstAndStarvationStress) {
   constexpr size_t kWriteSize = 4096;
   constexpr int kNumWrites = 50;
 
-  AudioRingBuffer<int16_t> buffer{kCapacity};
+  AudioRingBuffer buffer{kCapacity};
 
-  // Stress write: 50 sequential writes of 4096 samples
+  // Stress write: 50 sequential writes of 4096 bytes
   for (int i = 0; i < kNumWrites; ++i) {
-    std::vector<int16_t> data(kWriteSize, static_cast<int16_t>(i + 1));
-    size_t written = buffer.write(std::span<const int16_t>{data});
+    std::vector<uint8_t> data(kWriteSize, static_cast<uint8_t>(i + 1));
+    size_t written = buffer.write(std::span<const uint8_t>{data});
     EXPECT_EQ(written, kWriteSize)
         << "Write " << i << " should write full " << kWriteSize << " samples";
   }
@@ -144,12 +144,12 @@ TEST(AudioRingBufferStressTest, RingBufferBurstAndStarvationStress) {
   // Read back and verify availability accuracy
   for (int i = 0; i < kNumWrites; ++i) {
     size_t available_before = buffer.available();
-    std::vector<int16_t> read_data(kWriteSize);
-    auto result = buffer.read(std::span<int16_t>{read_data}, int16_t{0});
+    std::vector<uint8_t> read_data(kWriteSize);
+    auto result = buffer.read(std::span<uint8_t>{read_data});
 
-    EXPECT_LE(result.samples_read, available_before)
+    EXPECT_LE(result.elements_read, available_before)
         << "Samples read should not exceed available before read";
-    EXPECT_GE(available_before - result.samples_read, 0u)
+    EXPECT_GE(available_before - result.elements_read, 0u)
         << "Remaining available should be non-negative after read";
 
     // After read, available should decrease
@@ -164,7 +164,7 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   constexpr size_t kWriteSize = 4096;
   constexpr int kNumOperations = 50;
 
-  AudioRingBuffer<int16_t> buffer{kCapacity};
+  AudioRingBuffer buffer{kCapacity};
 
   std::atomic<bool> running{true};
   std::atomic<size_t> total_written{0};
@@ -175,8 +175,8 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   for (int t = 0; t < 3; ++t) {
     writers.emplace_back([&]() {
       for (int i = 0; i < kNumOperations; ++i) {
-        std::vector<int16_t> data(kWriteSize, static_cast<int16_t>(t * 100 + i));
-        total_written += buffer.write(std::span<const int16_t>{data});
+        std::vector<uint8_t> data(kWriteSize, static_cast<uint8_t>(t * 100 + i));
+        total_written += buffer.write(std::span<const uint8_t>{data});
       }
     });
   }
@@ -185,10 +185,10 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   std::vector<std::thread> readers;
   for (int t = 0; t < 2; ++t) {
     readers.emplace_back([&]() {
-      std::vector<int16_t> data(kWriteSize);
+      std::vector<uint8_t> data(kWriteSize);
       while (running.load() || buffer.available() > 0) {
-        auto res = buffer.read(std::span<int16_t>{data});
-        total_read += res.samples_read;
+        auto res = buffer.read(std::span<uint8_t>{data});
+        total_read += res.elements_read;
       }
     });
   }
