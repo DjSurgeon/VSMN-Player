@@ -64,6 +64,9 @@ class PlaybackOrchestrator {
    * @return A reference to the concurrent queue containing downloaded MediaSegmentBundles.
    */
   iptv::ConcurrentQueue<network::MediaSegmentBundle>& getQueue() { return segment_queue_; }
+  iptv::ConcurrentQueue<network::MediaSegmentBundle>& getAudioQueue() {
+    return audio_segment_queue_;
+  }
 
  private:
   /**
@@ -114,11 +117,14 @@ class PlaybackOrchestrator {
    * @return true if the variant switched, false otherwise.
    */
   bool evaluateAbrSwitch(PlaybackContext& ctx);
+  void audioDownloadLoop(std::stop_token stop_token, std::string audio_playlist_url);
 
   std::unique_ptr<network::NetworkComponent> network_;
   abr::AbrManager abr_manager_;
   iptv::ConcurrentQueue<network::MediaSegmentBundle> segment_queue_;
+  iptv::ConcurrentQueue<network::MediaSegmentBundle> audio_segment_queue_{16};
   std::jthread worker_thread_;
+  std::jthread audio_worker_thread_;
 };
 
 }  // namespace iptv::player
