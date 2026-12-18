@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "iptv/decoder/decoded_frame.hpp"
-#include "iptv/renderer/i_video_renderer.hpp"
 #include "iptv/renderer/opengl_renderer.hpp"
 
 namespace {
@@ -27,7 +26,6 @@ TEST(OpenGLRendererTest, MoveSemanticsCompileTime) {
   static_assert(std::is_move_assignable_v<iptv::renderer::OpenGLRenderer>);
   static_assert(!std::is_copy_constructible_v<iptv::renderer::OpenGLRenderer>);
   static_assert(!std::is_copy_assignable_v<iptv::renderer::OpenGLRenderer>);
-  static_assert(std::is_base_of_v<iptv::renderer::IVideoRenderer, iptv::renderer::OpenGLRenderer>);
 }
 
 TEST(OpenGLRendererTest, Case1_InitializeOpenGL) {
