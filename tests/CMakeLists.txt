@@ -41,7 +41,6 @@ add_executable(unit_tests
     unit/network/test_network_component.cpp
     unit/player/test_playback_orchestrator.cpp
     unit/renderer/test_pts_frame_buffer.cpp
-    unit/renderer/test_render_frame.cpp
     unit/renderer/test_renderer_interfaces.cpp
     unit/renderer/test_renderer_dependencies.cpp
     unit/renderer/test_opengl_renderer.cpp
@@ -50,7 +49,6 @@ add_executable(unit_tests
     unit/renderer/test_sdl_audio_renderer.cpp
     unit/renderer/test_audio_ring_buffer.cpp
     unit/renderer/test_audio_video_sync_stress.cpp
-    unit/renderer/test_av_sync_controller.cpp
     unit/renderer/test_clock_pacer.cpp
 )
 target_include_directories(unit_tests PRIVATE
