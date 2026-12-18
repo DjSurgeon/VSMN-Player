@@ -21,7 +21,7 @@ class SdlAudioRenderer::Impl {
  public:
   SDL_AudioDeviceID device_id{0};
   SDL_AudioSpec obtained_spec{};
-  std::unique_ptr<AudioRingBuffer<uint8_t>> ring_buffer;
+  std::unique_ptr<AudioRingBuffer> ring_buffer;
   std::atomic<bool> is_playing{false};
   std::atomic<uint64_t> samples_played{0};
   std::atomic<uint64_t> buffer_underruns{0};
@@ -53,16 +53,16 @@ void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int le
     return;
   }
 
-  auto result = impl->ring_buffer->read(std::span<uint8_t>{stream, static_cast<size_t>(len)}, 0);
+  auto result = impl->ring_buffer->read(std::span<uint8_t>{stream, static_cast<size_t>(len)});
 
   const int channels = impl->obtained_spec.channels > 0 ? impl->obtained_spec.channels : 2;
   const size_t bytes_per_frame = static_cast<size_t>(channels) * sizeof(int16_t);
-  if (bytes_per_frame > 0 && result.samples_read > 0) {
-    impl->samples_played.fetch_add(result.samples_read / bytes_per_frame,
+  if (bytes_per_frame > 0 && result.elements_read > 0) {
+    impl->samples_played.fetch_add(result.elements_read / bytes_per_frame,
                                    std::memory_order_relaxed);
   }
 
-  if (result.silence_samples > 0 && impl->is_playing.load(std::memory_order_relaxed)) {
+  if (result.had_underrun && impl->is_playing.load(std::memory_order_relaxed)) {
     impl->buffer_underruns.fetch_add(1, std::memory_order_relaxed);
   }
 
@@ -131,8 +131,7 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   // Buffer capacity: ~8 seconds at 48kHz (approx 1,536,000 bytes for stereo S16)
   const size_t buffer_capacity_bytes =
       static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 8 * bytes_per_frame;
-  ring_buffer = std::make_unique<AudioRingBuffer<uint8_t>>(buffer_capacity_bytes, bytes_per_frame,
-                                                           OverflowPolicy::DropOldest);
+  ring_buffer = std::make_unique<AudioRingBuffer>(buffer_capacity_bytes, bytes_per_frame);
 
   SDL_AudioSpec desired{};
   desired.freq = sample_rate;
