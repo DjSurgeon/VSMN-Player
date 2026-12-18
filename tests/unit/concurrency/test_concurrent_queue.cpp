@@ -138,3 +138,45 @@ TEST_F(ConcurrentQueueTest, ZeroCopyMoveSemantics) {
   EXPECT_EQ(atom_out->at(3), 0xEF);
   EXPECT_TRUE(q.empty());
 }
+
+TEST_F(ConcurrentQueueTest, BoundedPushBlocksUntilPop) {
+  ConcurrentQueue<int> q(2);
+  q.push(1);
+  q.push(2);
+
+  std::atomic<bool> third_pushed{false};
+  std::jthread producer([&]() {
+    q.push(3);
+    third_pushed.store(true, std::memory_order_release);
+  });
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(30));
+  EXPECT_FALSE(third_pushed.load(std::memory_order_acquire));
+
+  auto first = q.try_pop();
+  ASSERT_TRUE(first.has_value());
+  EXPECT_EQ(*first, 1);
+
+  producer.join();
+  EXPECT_TRUE(third_pushed.load(std::memory_order_acquire));
+  EXPECT_EQ(q.size(), 2u);
+}
+
+TEST_F(ConcurrentQueueTest, BoundedPushUnblocksOnAbort) {
+  ConcurrentQueue<int> q(1);
+  q.push(42);
+
+  std::atomic<bool> push_returned{false};
+  std::jthread producer([&]() {
+    q.push(99);
+    push_returned.store(true, std::memory_order_release);
+  });
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(30));
+  EXPECT_FALSE(push_returned.load(std::memory_order_acquire));
+
+  q.abort();
+  producer.join();
+  EXPECT_TRUE(push_returned.load(std::memory_order_acquire));
+  EXPECT_EQ(q.size(), 1u);
+}
