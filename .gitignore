@@ -1,10 +1,16 @@
 build/
+build*/
+Testing/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
 *.cmake
+conanbuild*.sh
+conanrun*.sh
+deactivate_conan*.sh
+.agents/cache/
 
 .vscode/
 .idea/
