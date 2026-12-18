@@ -1,9 +1,0 @@
-{
-  "$schema": "https://app.kilo.ai/config.json",
-  "provider": {
-    "openrouter": {
-      "env": ["OPENROUTER_API_KEY"]
-    }
-  },
-  "model": "opencode/nemotron-3-ultra-free"
-}
