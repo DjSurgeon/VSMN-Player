@@ -6,7 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "iptv/decoder/i_video_decoder.hpp"
+#include "iptv/decoder/codec_info.hpp"
+#include "iptv/decoder/decoded_frame.hpp"
 
 namespace iptv::decoder {
 
@@ -21,7 +22,7 @@ namespace iptv::decoder {
  * A moved-from decoder holds no resources. Any subsequent call other than destruction or
  * reassignment throws std::logic_error instead of dereferencing a null implementation.
  */
-class FFmpegDecoder : public IVideoDecoder {
+class FFmpegDecoder {
  public:
   /**
    * @brief Constructs a decoder for the specified codec.
@@ -31,7 +32,7 @@ class FFmpegDecoder : public IVideoDecoder {
    */
   explicit FFmpegDecoder(const std::string& codec_hint);
 
-  ~FFmpegDecoder() override;
+  ~FFmpegDecoder();
 
   // Move-only semantics. Implemented in the source file where Impl is complete.
   FFmpegDecoder(const FFmpegDecoder&) = delete;
@@ -57,7 +58,7 @@ class FFmpegDecoder : public IVideoDecoder {
    * @throws std::logic_error when the decoder was moved from, or when it is fed after flush().
    */
   std::vector<DecodedFrame> decode(std::span<const uint8_t> compressed_data, int64_t pts_us = -1,
-                                   int64_t dts_us = -1) override;
+                                   int64_t dts_us = -1);
 
   /**
    * @brief Signals end of stream and drains the frames the codec was still holding.
@@ -66,8 +67,8 @@ class FFmpegDecoder : public IVideoDecoder {
    * @throws DecoderException when FFmpeg fails to drain its buffers.
    * @throws std::logic_error when the decoder was moved from.
    */
-  std::vector<DecodedFrame> flush() override;
-  CodecInfo getCodecInfo() const override;
+  std::vector<DecodedFrame> flush();
+  CodecInfo getCodecInfo() const;
 
  private:
   struct Impl;
