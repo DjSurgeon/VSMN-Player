@@ -10,7 +10,10 @@
 #include <chrono>
 #include <memory>
 
-#include "iptv/renderer/i_audio_renderer.hpp"
+#include <cstdint>
+
+#include "iptv/decoder/decoded_frame.hpp"
+#include "iptv/renderer/renderer_types.hpp"
 
 namespace iptv::renderer {
 
@@ -26,7 +29,7 @@ namespace iptv::renderer {
  *           and uses the Pimpl idiom to hide implementation details such as
  *           SDL_AudioDeviceID management and subsystem refcounting.
  */
-class SdlAudioRenderer : public IAudioRenderer {
+class SdlAudioRenderer {
  public:
   /**
    * @brief Constructs an SdlAudioRenderer with the given sample rate and channel count.
@@ -38,7 +41,7 @@ class SdlAudioRenderer : public IAudioRenderer {
   /**
    * @brief Destructs the renderer, releasing the SDL audio device.
    */
-  ~SdlAudioRenderer() override;
+  ~SdlAudioRenderer();
 
   /**
    * @brief Copy constructor is deleted to prevent audio device duplication.
@@ -69,37 +72,37 @@ class SdlAudioRenderer : public IAudioRenderer {
    * @param[in] sample_rate New sample rate in Hz.
    * @param[in] channels New channel count.
    */
-  void initialize(int sample_rate, int channels) override;
+  void initialize(int sample_rate, int channels);
 
   /**
    * @brief Render a decoded audio frame.
    * @param[in] frame The decoded audio frame to render.
    */
-  void render(decoder::DecodedFrame frame) override;
+  void render(decoder::DecodedFrame frame);
 
   /**
    * @brief Starts or resumes audio playback.
    */
-  void play() override;
+  void play();
 
   /**
    * @brief Pauses audio playback.
    */
-  void pause() override;
+  void pause();
 
   /**
    * @brief Stops audio playback and releases resources.
    */
-  void stop() override;
+  void stop();
 
   /**
    * @brief Retrieves current audio renderer statistics.
    * @return AudioRendererStats Struct containing audio statistics.
    * @note This function is thread-safe.
    */
-  AudioRendererStats getAudioStats() const override;
-  int64_t getCurrentAudioPtsMs() const noexcept override;
-  void resetAudioClock(int64_t new_base_pts_ms) noexcept override;
+  AudioRendererStats getAudioStats() const;
+  int64_t getCurrentAudioPtsMs() const noexcept;
+  void resetAudioClock(int64_t new_base_pts_ms) noexcept;
 
   /**
    * @brief Checks if the audio device is currently open.
