@@ -321,9 +321,10 @@ is the same as not verifying.
 
 ## Commits
 
-- Atomic: one logical change per commit
-- Message format: `refactor(<scope>): <what> — <which rule>`
+- **Ultra-atomic (mandatory):** 1 file = 1 commit, 1 modification = 1 commit. Never bundle multiple files in a single commit so every file's history is strictly traceable.
+- Message format: `<type>(<scope>): <what>` (for refactors: `refactor(<scope>): <what> — <which rule>`)
 - Never mix refactoring with feature work in the same commit
+- Never add `Co-Authored-By` or AI attribution trailers.
 
 ## Craft over cleverness
 
