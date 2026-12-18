@@ -4,6 +4,8 @@
 #include <charconv>
 #include <system_error>
 
+#include "iptv/manifest/playlist_attribute_scanner.hpp"
+
 namespace iptv::manifest::internal {
 
 namespace {
@@ -68,14 +70,38 @@ std::optional<ParseError> handleDiscontinuity(std::string_view /*line*/, ParseCo
   return std::nullopt;
 }
 
+std::optional<ParseError> handleMedia(std::string_view line, ParseContext& ctx) {
+  auto scanner = AttributeScanner{line.substr(13)};
+  std::string_view type{};
+  AudioRenditionRef rendition{};
+  while (const auto attr = scanner.next()) {
+    if (attr->key == "TYPE") {
+      type = attr->value;
+    } else if (attr->key == "GROUP-ID") {
+      rendition.group_id = attr->value;
+    } else if (attr->key == "URI") {
+      rendition.uri = attr->value;
+    } else if (attr->key == "LANGUAGE") {
+      rendition.language = attr->value;
+    } else if (attr->key == "DEFAULT") {
+      rendition.is_default = (attr->value == "YES");
+    }
+  }
+  if (type == "AUDIO" && !rendition.group_id.empty() && !rendition.uri.empty()) {
+    ctx.playlist.audio_renditions.push_back(rendition);
+  }
+  return std::nullopt;
+}
+
 // Static dispatch table residing in the read-only data segment.
-constexpr std::array<TagDispatchEntry, 6> k_tag_dispatch_table{{
+constexpr std::array<TagDispatchEntry, 7> k_tag_dispatch_table{{
     {"#EXTINF:", &handleExtInf},
     {"#EXT-X-TARGETDURATION:", &handleTargetDuration},
     {"#EXT-X-MEDIA-SEQUENCE:", &handleMediaSequence},
     {"#EXT-X-ENDLIST", &handleEndList},
     {"#EXT-X-DISCONTINUITY", &handleDiscontinuity},
     {"#EXT-X-STREAM-INF:", &handleStreamInf},
+    {"#EXT-X-MEDIA:", &handleMedia},
 }};
 
 }  // namespace
