@@ -60,6 +60,7 @@ struct PlayerPipeline::Impl {
   std::unique_ptr<iptv::renderer::OpenGLRenderer> gl_renderer_;
   ConcurrentQueue<DemuxedPacket> video_packet_queue_{128};
   std::jthread demux_thread_;
+  std::jthread audio_demux_thread_;
   std::jthread video_decode_thread_;
   std::jthread timer_thread_;
   PlayerStats stats_{};
@@ -73,6 +74,7 @@ PlayerPipeline::~PlayerPipeline() { stop(); }
 
 void PlayerPipeline::stop() {
   if (pimpl_->demux_thread_.joinable()) pimpl_->demux_thread_.request_stop();
+  if (pimpl_->audio_demux_thread_.joinable()) pimpl_->audio_demux_thread_.request_stop();
   if (pimpl_->video_decode_thread_.joinable()) pimpl_->video_decode_thread_.request_stop();
   if (pimpl_->timer_thread_.joinable()) pimpl_->timer_thread_.request_stop();
   pimpl_->video_buffer_.abort();
@@ -80,6 +82,7 @@ void PlayerPipeline::stop() {
   if (pimpl_->audio_renderer_) pimpl_->audio_renderer_->stop();
   if (pimpl_->orchestrator_) pimpl_->orchestrator_->stop();
   if (pimpl_->demux_thread_.joinable()) pimpl_->demux_thread_.join();
+  if (pimpl_->audio_demux_thread_.joinable()) pimpl_->audio_demux_thread_.join();
   if (pimpl_->video_decode_thread_.joinable()) pimpl_->video_decode_thread_.join();
   if (pimpl_->timer_thread_.joinable()) pimpl_->timer_thread_.join();
   iptv::network::shutdown();
@@ -161,6 +164,48 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
           } catch (...) { continue; }
         } else if (pkt.stream_index == res.video_stream_index && res.video_stream_index >= 0) {
           impl->video_packet_queue_.push(std::move(pkt));
+        }
+      }
+    }
+  });
+
+  // Separate HLS audio rendition demux/decode thread (parked when muxed)
+  auto& audio_queue = impl->orchestrator_->getAudioQueue();
+  impl->audio_demux_thread_ = std::jthread([&](std::stop_token st) {
+    TsDemuxer audio_demuxer;
+    std::unique_ptr<FFmpegAudioDecoder> sep_audio_dec;
+    std::string sep_audio_codec;
+    while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
+      auto bundle = audio_queue.pop(st);
+      if (!bundle.has_value()) {
+        if (st.stop_requested()) break;
+        std::this_thread::yield();
+        continue;
+      }
+      iptv::demux::DemuxResult res;
+      try {
+        res = audio_demuxer.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
+      } catch (const std::exception&) {
+        continue;
+      }
+      std::string codec = (res.audio_codec.empty() || res.audio_codec == "none") ? "aac" : res.audio_codec;
+      if (!sep_audio_dec || codec != sep_audio_codec) {
+        try {
+          sep_audio_dec = std::make_unique<FFmpegAudioDecoder>(codec);
+          sep_audio_codec = codec;
+        } catch (const std::exception&) {
+          continue;
+        }
+      }
+      for (auto& pkt : res.packets) {
+        if (stop_flag.load(std::memory_order_acquire) || st.stop_requested()) break;
+        if (pkt.stream_index == res.audio_stream_index && res.audio_stream_index >= 0) {
+          try {
+            auto frames = sep_audio_dec->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            for (auto& f : frames) {
+              if (impl->audio_renderer_) impl->audio_renderer_->render(std::move(f));
+            }
+          } catch (...) { continue; }
         }
       }
     }
