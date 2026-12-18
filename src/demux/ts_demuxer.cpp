@@ -80,8 +80,8 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     return result;
   }
 
-  // Skip optional ID3v2 header (HLS Packed Audio RFC 8216 §3.4)
-  if (ts_data.size() >= 10 && ts_data[0] == 'I' && ts_data[1] == 'D' && ts_data[2] == '3') {
+  // Skip one or more consecutive ID3v2 headers (HLS Packed Audio RFC 8216 §3.4)
+  while (ts_data.size() >= 10 && ts_data[0] == 'I' && ts_data[1] == 'D' && ts_data[2] == '3') {
     const size_t id3_size = 10u + (static_cast<size_t>(ts_data[6] & 0x7Fu) << 21u) +
                             (static_cast<size_t>(ts_data[7] & 0x7Fu) << 14u) +
                             (static_cast<size_t>(ts_data[8] & 0x7Fu) << 7u) +
