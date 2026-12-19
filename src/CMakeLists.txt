@@ -21,6 +21,7 @@ add_library(iptv_core STATIC
     abr/abr_manager.cpp
     player/internal/url_resolver.cpp
     player/internal/audio_rendition_downloader.cpp
+    player/internal/pipeline_demux_workers.cpp
     player/playback_orchestrator.cpp
     player/player_pipeline.cpp
     renderer/pts_frame_buffer.cpp
