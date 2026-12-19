@@ -96,7 +96,7 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
   if (master_opt->playlist.type == manifest::PlaylistType::MediaVOD ||
       master_opt->playlist.type == manifest::PlaylistType::MediaLive ||
       !master_opt->playlist.segments.empty()) {
-    processMediaLoop(stop_token, master_url, std::move(master_opt->playlist));
+    processMediaLoop(stop_token, master_url, std::move(*master_opt));
     return;
   }
 
@@ -211,12 +211,12 @@ bool PlaybackOrchestrator::downloadSegments(const std::stop_token& stop_token, P
  */
 void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
                                             const std::string& media_url,
-                                            manifest::Playlist initial_playlist) {
+                                            network::ParsedPlaylistBundle initial_bundle) {
   uint64_t next_sequence_index = 0;
-  manifest::Playlist current_playlist = std::move(initial_playlist);
+  network::ParsedPlaylistBundle current_bundle = std::move(initial_bundle);
 
   while (!stop_token.stop_requested()) {
-    for (const auto& segment : current_playlist.segments) {
+    for (const auto& segment : current_bundle.playlist.segments) {
       if (stop_token.stop_requested()) {
         return;
       }
@@ -239,11 +239,12 @@ void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
       next_sequence_index = segment.sequence_index + 1;
     }
 
-    if (current_playlist.has_endlist || current_playlist.type == manifest::PlaylistType::MediaVOD) {
+    if (current_bundle.playlist.has_endlist ||
+        current_bundle.playlist.type == manifest::PlaylistType::MediaVOD) {
       break;
     }
 
-    double sleep_duration = static_cast<double>(current_playlist.target_duration.count());
+    double sleep_duration = static_cast<double>(current_bundle.playlist.target_duration.count());
     if (sleep_duration <= 0.0) {
       sleep_duration = 2.0;  // default target duration
     }
@@ -262,8 +263,7 @@ void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
       break;
     }
 
-    auto reloaded_bundle = std::get<network::ParsedPlaylistBundle>(std::move(reloaded_res));
-    current_playlist = std::move(reloaded_bundle.playlist);
+    current_bundle = std::get<network::ParsedPlaylistBundle>(std::move(reloaded_res));
   }
 }
 
