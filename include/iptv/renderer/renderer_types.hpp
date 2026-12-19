@@ -70,6 +70,7 @@ struct AudioRendererStats {
   uint64_t samples_played{0};
   /// Total number of buffer underruns experienced during playback.
   uint64_t buffer_underruns{0};
+  uint64_t dropped_bytes{0};
 };
 
 /**
