@@ -57,22 +57,23 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - Intelligent letterboxing/pillarboxing maintaining source aspect ratio (720p, 1080p, 4K UHD at 24-60 fps).
 
 ### Audio Subsystem (SDL2)
-- SDL2 audio device callback architecture with thread-safe circular buffer (AudioRingBuffer).
+- SDL2 audio device callback architecture with thread-safe circular buffer (`AudioRingBuffer`, concrete `uint8_t` non-blocking `DropOldest` with `dropped_bytes_` tracking).
+- Real backpressure in `SdlAudioRenderer::render()` with `base_pts_ms` advancement on ring-buffer overflow and dynamic `SwrContext` re-initialization from decoded `AVFrame`.
 - Underflow handling with silence padding and underrun tracking.
-- Configurable overflow policies: DropOldest (real-time streaming) and Block.
 - Format: 48kHz, 16-bit signed PCM, stereo.
 
-### Lip-Sync Engine (AVSyncController)
-- Clock drift tracking between video PTS and SDL audio master clock.
-- ±50ms hysteresis and ±100ms tolerance window preventing oscillation.
-- Dynamic audio speed ratio adjustment (0.95x - 1.05x) and late video frame dropping.
+### Lip-Sync Engine (`ClockPacer`)
+- Audio-master clock synchronization (`ClockPacer`) pacing video frames against SDL2 audio playback PTS (`SyncErr: -20ms` to `-22ms`, `0` underruns verified on live streams).
+- Late video frame dropping and pre-buffer coordination inside `PlayerPipeline`.
 
-### Rigorous Verification & Metrics
-- 199/199 automated unit and integration tests passing green in CI (100% pass rate).
-- Zero memory leaks verified by AddressSanitizer (ASan) and Valgrind Memcheck.
-- Zero data races verified by ThreadSanitizer (TSan).
-- Strict compiler enforcement: -Wall -Wextra -Wpedantic -Werror.
-- Documentation: Comprehensive Doxygen comments across all renderer headers. Detailed logs in [DEV_LOG.md](DEV_LOG.md).
+### Rigorous Verification & Metrics (`v1.0-week4`)
+- **230/230** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
+- **RSS Backpressure:** Bounded `ConcurrentQueue` + `PtsFrameBuffer` reduced Peak RSS by 41%–83% (RTVE La 1: `611.2 MB -> 100.8 MB`, TV3: `832.3 MB -> 153.7 MB`).
+- **HLS Demuxed Audio (RFC 8216):** Parallel `#EXT-X-MEDIA:TYPE=AUDIO` download, consecutive ID3v2 skipping, ADTS AAC probing, `com.apple.streaming.transportStreamTimestamp` PTS extraction, and `DEFAULT=YES` muxed audio handling.
+- **Pipe Headers:** `|User-Agent=|Referer=` URL support with strict anti-CRLF sanitization.
+- **Chaos & Fault-Injection Soak (15 min):** `268/268` scenarios passed (`0` crashes, `0` hangs, Peak RSS `20.5 MB`).
+- Zero memory leaks (ASan / Valgrind), zero data races (TSan), and strict `-Wall -Wextra -Wpedantic -Werror`.
+- Detailed engineering logs in [DEV_LOG.md](DEV_LOG.md).
 
 ## 🏗️ Architecture Overview (Phase 5: FFmpeg Decoders & Subsystem Integration Completed)
 
@@ -81,26 +82,27 @@ The system strictly adheres to the **Feature-Sliced Design (FSD)**, keeping doma
 
 ```mermaid
 graph TD;
-    Network[Network Subsystem <br> libcurl] -->|Zero-Copy ByteBuffer| Orchestrator
-    Parser[HLS Parser <br> DOD SIMD Pipeline] --> Orchestrator
-    Orchestrator[Playback Orchestrator <br> std::jthread + ABR EWMA] --> Queue[ConcurrentQueue <br> TSAN Safe]
-    Queue --> Decoders[FFmpeg Decoders <br> H.264 & AAC & MPEG-4 Visual]
-    Demux[MPEG-TS Demuxer <br> TsDemuxer] -->|Elementary Streams| Decoders
+    Network[Network Subsystem <br> libcurl + Pipe Headers] -->|Zero-Copy ByteBuffer| Orchestrator
+    Parser[HLS Parser <br> DOD SIMD + EXT-X-MEDIA] --> Orchestrator
+    Orchestrator[Playback Orchestrator <br> Video + Audio jthreads + ABR] --> Queue[Bounded ConcurrentQueue <br> TSAN Safe]
+    Queue --> Demux[TsDemuxer <br> MPEG-TS + ID3v2/ADTS]
+    Demux -->|Elementary Streams| Decoders[FFmpegDecoder & FFmpegAudioDecoder]
     Decoders -->|PTS-ordered Frames| Buffer[PtsFrameBuffer]
-    Buffer -->|Synchronized Output| Player
+    Buffer --> Pacer[ClockPacer <br> Audio-Master Sync]
+    Pacer --> Render[OpenGLRenderer & SdlAudioRenderer <br> PlayerPipeline]
 ```
 
 ## 🛠️ Tech Stack
 
 | Domain | Technology | Justification |
 |--------|------------|---------------|
-| **Language** | `C++20` | Leverages modern concepts, smart pointers, and concurrency features. |
+| **Language** | `C++20` | Leverages modern concepts, smart pointers, `std::jthread`, and `std::stop_token`. |
 | **Build System** | `CMake` + `Conan 2.0` | Industry standard. Guarantees reproducible builds across Linux/macOS/Windows. |
-| **Testing** | `GTest` + `gcovr` | Robust unit testing with HTML coverage reports (>90% overall coverage). |
+| **Testing** | `GTest` + `gcovr` | 230/230 unit & integration tests plus 15-min Chaos Soak (268/268). |
 | **Sanitizers** | `ASan`, `TSan`, `UBSan` | Memory leaks, Data Races, and Undefined Behavior are blocked at CI level. |
-| **Decoders** | `FFmpeg (libavcodec)` | Fully integrated via Conan, with auto-detection, robust `DecoderException` error typing, and verified memory-safety. |
-| **Planned** | `SDL2`, `ImGui` | GUI/Render subsystems are next on the roadmap. |
-
+| **Decoders** | `FFmpeg (libavcodec)` | Integrated via Conan, H.264/MPEG-4/AAC decoding, dynamic `SwrContext` resampling. |
+| **Renderers** | `OpenGL 3.3` + `SDL2` | Zero-copy YUV420P GLSL rendering and thread-safe PCM audio playback (`ClockPacer` sync). |
+| **Next Milestone** | `Dear ImGui` | Interactive GUI overlay and playlist browser (Phase 1 Week 5).
 ## 🚦 Quick Start (VSCode DevContainers)
 
 This repository is built for **Plug & Play** contribution. You don't need to install any C++ compilers locally.
