@@ -51,7 +51,7 @@ TEST(PlaybackOrchestratorTest, StartAndStopAreThreadSafeAndClean) {
 TEST(PlaybackOrchestratorTest, DirectMediaVODProcessesSegmentsAndStopsOnEndlist) {
   auto mock_http = std::make_unique<MockHttpClient>();
 
-// Create a VOD playlist: type=MediaVOD, has_endlist=true, with 3 segments
+  // Create a VOD playlist: type=MediaVOD, has_endlist=true, with 3 segments
   iptv::manifest::Playlist vod_playlist;
   vod_playlist.type = iptv::manifest::PlaylistType::MediaVOD;
   vod_playlist.has_endlist = true;
@@ -92,7 +92,7 @@ TEST(PlaybackOrchestratorTest, DirectMediaVODProcessesSegmentsAndStopsOnEndlist)
 TEST(PlaybackOrchestratorTest, DirectMediaLiveRespondsToStop) {
   auto mock_http = std::make_unique<MockHttpClient>();
 
-// Create a Live playlist: type=MediaLive, no endlist
+  // Create a Live playlist: type=MediaLive, no endlist
   iptv::manifest::Playlist live_playlist;
   live_playlist.type = iptv::manifest::PlaylistType::MediaLive;
   live_playlist.has_endlist = false;
