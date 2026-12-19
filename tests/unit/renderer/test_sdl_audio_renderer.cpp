@@ -184,3 +184,57 @@ TEST(SdlAudioRendererTest, AudioClockAdvancesWhenRingBufferOverflows) {
   renderer.stop();
   EXPECT_GE(pts_ms, 2500);
 }
+
+
+TEST(SdlAudioRendererTest, ActivePlayBackpressurePreventsRingBufferDrops) {
+  iptv::renderer::SdlAudioRenderer renderer(48000, 2);
+  if (!renderer.isDeviceOpen()) {
+    GTEST_SKIP() << "SDL audio device unavailable in headless environment";
+  }
+
+  renderer.play();
+  const size_t chunk_bytes = (48000 * 2 * 2) / 10;
+  for (int i = 0; i < 20; ++i) {
+    iptv::decoder::FrameTiming timing{static_cast<int64_t>(i * 100) * 1000, 0};
+    iptv::decoder::AudioFrameGeometry geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
+    std::vector<uint8_t> pcm(chunk_bytes, 0);
+    renderer.render(iptv::decoder::DecodedFrame(timing, geom, std::move(pcm)));
+  }
+  EXPECT_EQ(renderer.getAudioStats().dropped_bytes, 0u);
+  renderer.stop();
+}
+
+TEST(SdlAudioRendererTest, ChaosMonkeyRapidPlayPauseStopNeverDeadlocks) {
+  iptv::renderer::SdlAudioRenderer renderer(48000, 2);
+  if (!renderer.isDeviceOpen()) {
+    GTEST_SKIP() << "SDL audio device unavailable in headless environment";
+  }
+
+  std::atomic<bool> done{false};
+  const size_t chunk_bytes = 4096;
+  std::thread producer([&]() {
+    int64_t pts = 0;
+    while (!done.load(std::memory_order_acquire)) {
+      iptv::decoder::FrameTiming timing{pts, 0};
+      iptv::decoder::AudioFrameGeometry geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
+      std::vector<uint8_t> pcm(chunk_bytes, 0);
+      renderer.render(iptv::decoder::DecodedFrame(timing, geom, std::move(pcm)));
+      pts += 21000;
+    }
+  });
+
+  auto start = std::chrono::steady_clock::now();
+  for (int i = 0; i < 15; ++i) {
+    renderer.play();
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    renderer.pause();
+  }
+  done.store(true, std::memory_order_release);
+  renderer.stop();
+  producer.join();
+
+  auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - start)
+                        .count();
+  EXPECT_LT(elapsed_ms, 2000);
+}
