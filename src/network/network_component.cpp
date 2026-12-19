@@ -67,7 +67,6 @@ PlaylistDownloadResult NetworkComponent::downloadPlaylist(const std::string& url
  */
 SegmentDownloadResult NetworkComponent::downloadSegment(const std::string& absolute_url,
                                                         const std::stop_token& stop_token) {
-  // Use a reasonable 30s timeout for media segments
   HttpResponse response =
       http_client_->download(absolute_url, std::chrono::seconds(30), stop_token);
 
