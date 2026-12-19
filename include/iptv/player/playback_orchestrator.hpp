@@ -121,7 +121,7 @@ class PlaybackOrchestrator {
 
   std::unique_ptr<network::NetworkComponent> network_;
   abr::AbrManager abr_manager_;
-  iptv::ConcurrentQueue<network::MediaSegmentBundle> segment_queue_;
+  iptv::ConcurrentQueue<network::MediaSegmentBundle> segment_queue_{8};
   iptv::ConcurrentQueue<network::MediaSegmentBundle> audio_segment_queue_{16};
   std::jthread worker_thread_;
   std::jthread audio_worker_thread_;
