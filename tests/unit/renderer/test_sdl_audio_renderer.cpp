@@ -159,3 +159,28 @@ TEST(SdlAudioRendererTest, MoveSemanticsTransfer) {
     SUCCEED() << "Handled headless audio device exception: " << e.what();
   }
 }
+
+
+TEST(SdlAudioRendererTest, AudioClockAdvancesWhenRingBufferOverflows) {
+  iptv::renderer::SdlAudioRenderer renderer(48000, 2);
+  if (!renderer.isDeviceOpen()) {
+    GTEST_SKIP() << "SDL audio device unavailable in headless environment";
+  }
+
+  // Push 10 seconds of 48kHz stereo S16 PCM (192000 B/s) into 8-second ring buffer before play()
+  // -> 2 seconds (384000 bytes) must be dropped and base_pts_ms must advance by ~2000ms.
+  const size_t one_sec_bytes = 48000 * 2 * 2;
+  for (int sec = 0; sec < 10; ++sec) {
+    iptv::decoder::FrameTiming timing{static_cast<int64_t>(1000 + sec * 1000) * 1000, 0};
+    iptv::decoder::AudioFrameGeometry geom{48000, 2, iptv::decoder::AudioFormat::PCM_S16_48KHZ};
+    std::vector<uint8_t> pcm(one_sec_bytes, 0);
+    renderer.render(iptv::decoder::DecodedFrame(timing, geom, std::move(pcm)));
+  }
+
+  EXPECT_GT(renderer.getAudioStats().dropped_bytes, 0u);
+  renderer.play();
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  const int64_t pts_ms = renderer.getCurrentAudioPtsMs();
+  renderer.stop();
+  EXPECT_GE(pts_ms, 2500);
+}
