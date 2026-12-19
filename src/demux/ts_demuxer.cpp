@@ -16,6 +16,7 @@ extern "C" {
 #include <vector>
 
 #include "iptv/demux/ts_demuxer.hpp"
+#include <string_view>
 
 namespace {
 
@@ -81,6 +82,8 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
   }
 
   // Skip one or more consecutive ID3v2 headers (HLS Packed Audio RFC 8216 §3.4)
+  // and extract com.apple.streaming.transportStreamTimestamp (90kHz 8-byte BE PTS) if present.
+  int64_t id3_pts_offset_us = 0;
   while (ts_data.size() >= 10 && ts_data[0] == 'I' && ts_data[1] == 'D' && ts_data[2] == '3') {
     const size_t id3_size = 10u + (static_cast<size_t>(ts_data[6] & 0x7Fu) << 21u) +
                             (static_cast<size_t>(ts_data[7] & 0x7Fu) << 14u) +
@@ -88,6 +91,17 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
                             static_cast<size_t>(ts_data[9] & 0x7Fu);
     if (id3_size >= ts_data.size()) {
       return result;
+    }
+    constexpr std::string_view kOwner = "com.apple.streaming.transportStreamTimestamp";
+    std::string_view tag_view(reinterpret_cast<const char*>(ts_data.data()), id3_size);
+    const size_t pos = tag_view.find(kOwner);
+    if (pos != std::string_view::npos && pos + kOwner.size() + 1 + 8 <= id3_size) {
+      const uint8_t* p = ts_data.data() + pos + kOwner.size() + 1;
+      uint64_t pts_90k = 0;
+      for (int i = 0; i < 8; ++i) {
+        pts_90k = (pts_90k << 8u) | p[i];
+      }
+      id3_pts_offset_us = av_rescale_q(static_cast<int64_t>(pts_90k), {1, 90000}, {1, 1000000});
     }
     ts_data = ts_data.subspan(id3_size);
   }
@@ -170,12 +184,12 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     // Convert PTS and DTS from stream time_base to microseconds
     AVRational stream_time_base = fmt_ctx->streams[pkt->stream_index]->time_base;
     if (pkt->pts != AV_NOPTS_VALUE) {
-      dp.pts = av_rescale_q(pkt->pts, stream_time_base, {1, 1000000});
+      dp.pts = av_rescale_q(pkt->pts, stream_time_base, {1, 1000000}) + id3_pts_offset_us;
     } else {
       dp.pts = AV_NOPTS_VALUE;
     }
     if (pkt->dts != AV_NOPTS_VALUE) {
-      dp.dts = av_rescale_q(pkt->dts, stream_time_base, {1, 1000000});
+      dp.dts = av_rescale_q(pkt->dts, stream_time_base, {1, 1000000}) + id3_pts_offset_us;
     } else {
       dp.dts = AV_NOPTS_VALUE;
     }
