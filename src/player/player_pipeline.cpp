@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include "internal/pipeline_demux_workers.hpp"
 #include "internal/url_resolver.hpp"
 
 extern "C" {
@@ -142,107 +143,18 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
             << " | Target: " << cfg.url << "\n";
 
   impl->demux_thread_ = std::jthread([&](std::stop_token st) {
-    while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
-      auto bundle = segment_queue.pop(st);
-      if (!bundle.has_value()) {
-        if (st.stop_requested())
-          break;
-        std::this_thread::yield();
-        continue;
-      }
-      iptv::demux::DemuxResult res;
-      try {
-        res = impl->demuxer_.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
-      } catch (const std::exception&) {
-        continue;
-      }
-
-      if (res.audio_codec.empty() || std::strcmp(res.audio_codec.c_str(), "none") == 0) {
-        if (!impl->audio_decoder_) {
-          impl->audio_decoder_ = std::make_unique<FFmpegAudioDecoder>("aac");
-          impl->current_audio_codec_ = "aac";
-        }
-      } else if (res.audio_codec != impl->current_audio_codec_) {
-        impl->audio_decoder_ = std::make_unique<FFmpegAudioDecoder>(res.audio_codec);
-        impl->current_audio_codec_ = res.audio_codec;
-      }
-
-      if (res.video_codec.empty() || std::strcmp(res.video_codec.c_str(), "none") == 0) {
-        if (!impl->video_decoder_) {
-          impl->video_decoder_ = std::make_unique<FFmpegDecoder>("h264");
-          impl->current_video_codec_ = "h264";
-        }
-      } else if (res.video_codec != impl->current_video_codec_) {
-        impl->video_decoder_ = std::make_unique<FFmpegDecoder>(res.video_codec);
-        impl->current_video_codec_ = res.video_codec;
-      }
-
-      for (auto& pkt : res.packets) {
-        if (stop_flag.load(std::memory_order_acquire))
-          break;
-        if (pkt.stream_index == res.audio_stream_index && res.audio_stream_index >= 0) {
-          try {
-            auto frames =
-                impl->audio_decoder_->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-            for (auto& f : frames)
-              if (impl->audio_renderer_)
-                impl->audio_renderer_->render(std::move(f));
-          } catch (...) {
-            continue;
-          }
-        } else if (pkt.stream_index == res.video_stream_index && res.video_stream_index >= 0) {
-          impl->video_packet_queue_.push(std::move(pkt));
-        }
-      }
-    }
+    internal::runPrimaryDemuxLoop(
+        std::move(st),
+        internal::PrimaryDemuxContext{segment_queue, impl->demuxer_, impl->audio_decoder_,
+                                      impl->video_decoder_, impl->current_audio_codec_,
+                                      impl->current_video_codec_, impl->audio_renderer_.get(),
+                                      impl->video_packet_queue_, stop_flag});
   });
 
   auto& audio_queue = impl->orchestrator_->getAudioQueue();
   impl->audio_demux_thread_ = std::jthread([&](std::stop_token st) {
-    TsDemuxer audio_demuxer;
-    std::unique_ptr<FFmpegAudioDecoder> sep_audio_dec;
-    std::string sep_audio_codec;
-    while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
-      auto bundle = audio_queue.pop(st);
-      if (!bundle.has_value()) {
-        if (st.stop_requested())
-          break;
-        std::this_thread::yield();
-        continue;
-      }
-      iptv::demux::DemuxResult res;
-      try {
-        res = audio_demuxer.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
-      } catch (const std::exception&) {
-        continue;
-      }
-      std::string codec =
-          (res.audio_codec.empty() || res.audio_codec == "none") ? "aac" : res.audio_codec;
-      if (!sep_audio_dec || codec != sep_audio_codec) {
-        try {
-          sep_audio_dec = std::make_unique<FFmpegAudioDecoder>(codec);
-          sep_audio_codec = codec;
-        } catch (const std::exception&) {
-          continue;
-        }
-      }
-      for (auto& pkt : res.packets) {
-        if (stop_flag.load(std::memory_order_acquire) || st.stop_requested())
-          break;
-        if (pkt.stream_index == res.audio_stream_index && res.audio_stream_index >= 0) {
-          try {
-            auto frames =
-                sep_audio_dec->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
-            for (auto& f : frames) {
-              if (impl->audio_renderer_)
-                impl->audio_renderer_->render(std::move(f));
-            }
-          } catch (...) {
-            continue;
-          }
-        }
-      }
-    }
+    internal::runSeparateAudioDemuxLoop(std::move(st), audio_queue, impl->audio_renderer_.get(),
+                                        stop_flag);
   });
 
   impl->video_decode_thread_ = std::jthread([&](std::stop_token st) {
