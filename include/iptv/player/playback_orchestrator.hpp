@@ -99,7 +99,7 @@ class PlaybackOrchestrator {
    * @param initial_playlist The initially parsed media playlist.
    */
   void processMediaLoop(const std::stop_token& stop_token, const std::string& media_url,
-                        manifest::Playlist initial_playlist);
+                        network::ParsedPlaylistBundle initial_bundle);
 
   /**
    * @brief Iterates and downloads segments for the current variant.
