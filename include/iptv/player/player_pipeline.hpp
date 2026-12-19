@@ -7,28 +7,36 @@
 
 namespace iptv::player {
 
+/** @brief Configuration parameters for initializing and running PlayerPipeline. */
 struct PlayerConfig {
-  std::string url;
-  bool headless{false};
-  int duration_sec{0};
-  int timeout_ms{10000};
-  std::string user_agent{"Mozilla/5.0 (VSMN-Player/1.0)"};
-  int window_width{1280};
-  int window_height{720};
+  std::string url;        ///< Media source URL (supports |User-Agent=|Referer= pipe headers).
+  bool headless{false};   ///< Run without creating an OpenGL window.
+  int duration_sec{0};    ///< Playback duration limit in seconds (0 = unlimited).
+  int timeout_ms{10000};  ///< Network connection and read timeout in milliseconds.
+  std::string user_agent{"Mozilla/5.0 (VSMN-Player/1.0)"};  ///< Default HTTP User-Agent header.
+  int window_width{1280};                                   ///< Initial window width in pixels.
+  int window_height{720};                                   ///< Initial window height in pixels.
 };
 
+/** @brief Runtime playback telemetry snapshot reported by PlayerPipeline. */
 struct PlayerStats {
-  size_t frames_rendered{0};
-  double current_fps{0.0};
-  int64_t sync_error_ms{0};
-  uint64_t buffer_underruns{0};
-  std::string active_video_codec;
-  std::string active_audio_codec;
+  size_t frames_rendered{0};       ///< Total video frames rendered.
+  double current_fps{0.0};         ///< Measured rendering frame rate in frames per second.
+  int64_t sync_error_ms{0};        ///< Audio-video sync error in milliseconds.
+  uint64_t buffer_underruns{0};    ///< Cumulative audio buffer underrun count.
+  std::string active_video_codec;  ///< Name of the active video codec.
+  std::string active_audio_codec;  ///< Name of the active audio codec.
 };
 
+/** @brief End-to-end IPTV playback pipeline orchestrating network, demux, decode, sync, and render
+ * stages. */
 class PlayerPipeline {
  public:
+  /** @brief Constructs the pipeline with the given configuration.
+   *  @param config Pipeline configuration (moved). */
   explicit PlayerPipeline(PlayerConfig config);
+
+  /** @brief Stops playback threads and releases all pipeline resources. */
   ~PlayerPipeline();
 
   PlayerPipeline(const PlayerPipeline&) = delete;
@@ -36,8 +44,14 @@ class PlayerPipeline {
   PlayerPipeline(PlayerPipeline&&) = delete;
   PlayerPipeline& operator=(PlayerPipeline&&) = delete;
 
+  /** @brief Runs the playback loop until stop_flag is set or duration_sec elapses.
+   *  @param stop_flag External atomic flag signaling graceful shutdown. */
   void run(std::atomic<bool>& stop_flag);
+
+  /** @brief Requests graceful shutdown and joins all internal worker threads. */
   void stop();
+
+  /** @brief Returns a snapshot of current playback statistics. */
   PlayerStats getStats() const;
 
  private:
