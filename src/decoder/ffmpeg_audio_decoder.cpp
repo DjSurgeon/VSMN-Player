@@ -32,6 +32,9 @@ struct FFmpegAudioDecoder::Impl {
   internal::PacketPtr packet;
   internal::FramePtr frame;
   AVChannelLayout out_ch_layout{};
+  int in_sample_rate{0};
+  int in_channels{0};
+  int in_sample_fmt{-1};
 
   explicit Impl(const std::string& codec_hint) {
     codec_ctx = internal::openCodecContext(codec_hint);
@@ -43,13 +46,19 @@ struct FFmpegAudioDecoder::Impl {
   ~Impl() { av_channel_layout_uninit(&out_ch_layout); }
 
   void initSwrContext() {
-    if (swr_ctx)
+    const int rate = frame->sample_rate > 0 ? frame->sample_rate : codec_ctx->sample_rate;
+    const int ch = frame->ch_layout.nb_channels > 0 ? frame->ch_layout.nb_channels
+                                                    : codec_ctx->ch_layout.nb_channels;
+    const int fmt = frame->format >= 0 ? frame->format : static_cast<int>(codec_ctx->sample_fmt);
+    if (swr_ctx && rate == in_sample_rate && ch == in_channels && fmt == in_sample_fmt) {
       return;
+    }
 
+    const AVChannelLayout* in_layout =
+        frame->ch_layout.nb_channels > 0 ? &frame->ch_layout : &codec_ctx->ch_layout;
     SwrContext* raw_swr = nullptr;
-    int ret = swr_alloc_set_opts2(&raw_swr, &out_ch_layout, AV_SAMPLE_FMT_S16, 48000,
-                                  &codec_ctx->ch_layout, codec_ctx->sample_fmt,
-                                  codec_ctx->sample_rate, 0, nullptr);
+    int ret = swr_alloc_set_opts2(&raw_swr, &out_ch_layout, AV_SAMPLE_FMT_S16, 48000, in_layout,
+                                  static_cast<AVSampleFormat>(fmt), rate, 0, nullptr);
     if (ret < 0 || !raw_swr) {
       throw DecoderException(DecoderError::AllocationFailed, "Failed to allocate SwrContext");
     }
@@ -58,6 +67,9 @@ struct FFmpegAudioDecoder::Impl {
       swr_ctx.reset();
       throw DecoderException(DecoderError::UnknownError, "Failed to initialize SwrContext");
     }
+    in_sample_rate = rate;
+    in_channels = ch;
+    in_sample_fmt = fmt;
   }
 
   std::vector<DecodedFrame> drainFrames() {
