@@ -197,9 +197,12 @@ TEST_F(HttpClientAdvancedTest, SendsCustomUserAgentAndRefererAndStripsCrlf) {
   bool got_injected = false;
 
   svr.Get("/headers", [&](const httplib::Request& req, httplib::Response& res) {
-    if (req.has_header("User-Agent")) got_ua = req.get_header_value("User-Agent");
-    if (req.has_header("Referer")) got_ref = req.get_header_value("Referer");
-    if (req.has_header("X-Injected")) got_injected = true;
+    if (req.has_header("User-Agent"))
+      got_ua = req.get_header_value("User-Agent");
+    if (req.has_header("Referer"))
+      got_ref = req.get_header_value("Referer");
+    if (req.has_header("X-Injected"))
+      got_injected = true;
     res.set_content("ok", "text/plain");
   });
 
