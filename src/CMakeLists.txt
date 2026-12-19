@@ -20,6 +20,7 @@ add_library(iptv_core STATIC
     manifest/internal/playlist_tag_handlers.cpp
     abr/abr_manager.cpp
     player/internal/url_resolver.cpp
+    player/internal/audio_rendition_downloader.cpp
     player/playback_orchestrator.cpp
     player/player_pipeline.cpp
     renderer/pts_frame_buffer.cpp
