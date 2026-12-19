@@ -16,10 +16,8 @@ PlaybackOrchestrator::PlaybackOrchestrator(
 PlaybackOrchestrator::~PlaybackOrchestrator() { stop(); }
 
 void PlaybackOrchestrator::start(const std::string& master_playlist_url) {
-  // If a thread is already running, stop it first
   stop();
 
-  // Start the background thread
   worker_thread_ =
       std::jthread([this, url = master_playlist_url](const std::stop_token& stop_token) {
         downloadLoop(stop_token, url);
@@ -54,7 +52,6 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
     return;
   }
 
-  // Master playlist with variants -> existing ABR flow
   if (master_opt->playlist.type == manifest::PlaylistType::Master &&
       !master_opt->playlist.variants.empty()) {
     double current_throughput = 0.0;
@@ -95,7 +92,6 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
     return;
   }
 
-  // Direct media playlist (VOD or Live)
   if (master_opt->playlist.type == manifest::PlaylistType::MediaVOD ||
       master_opt->playlist.type == manifest::PlaylistType::MediaLive ||
       !master_opt->playlist.segments.empty()) {
@@ -103,7 +99,6 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
     return;
   }
 
-  // Unknown playlist type - do nothing
   return;
 }
 
@@ -152,7 +147,6 @@ void PlaybackOrchestrator::processVariantLoop(const std::stop_token& stop_token,
       break;
     }
 
-    // If an ABR switch occurred, continue loop to fetch the new variant
     bool switched_variant = (ctx.current_variant_uri != previous_variant_uri);
     if (!switched_variant && variant_bundle.playlist.has_endlist) {
       break;
@@ -221,18 +215,15 @@ void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
   manifest::Playlist current_playlist = std::move(initial_playlist);
 
   while (!stop_token.stop_requested()) {
-    // Iterate segments in current playlist
     for (const auto& segment : current_playlist.segments) {
       if (stop_token.stop_requested()) {
         return;
       }
 
-      // Skip already-processed segments (sequence deduplication)
       if (segment.sequence_index < next_sequence_index) {
         continue;
       }
 
-      // Resolve URI and download segment
       std::string absolute_uri = internal::resolveUrl(media_url, segment.uri);
       auto segment_res = network_->downloadSegment(absolute_uri, stop_token);
       if (stop_token.stop_requested()) {
@@ -247,12 +238,10 @@ void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
       next_sequence_index = segment.sequence_index + 1;
     }
 
-    // Terminate on endlist or VOD playlist
     if (current_playlist.has_endlist || current_playlist.type == manifest::PlaylistType::MediaVOD) {
       break;
     }
 
-    // Interruptible live refresh sleep for media live playlists
     double sleep_duration = static_cast<double>(current_playlist.target_duration.count());
     if (sleep_duration <= 0.0) {
       sleep_duration = 2.0;  // default target duration
@@ -267,7 +256,6 @@ void PlaybackOrchestrator::processMediaLoop(const std::stop_token& stop_token,
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    // Reload playlist for live continuation
     auto reloaded_res = network_->downloadPlaylist(media_url);
     if (!std::holds_alternative<network::ParsedPlaylistBundle>(reloaded_res)) {
       break;
@@ -290,7 +278,6 @@ bool PlaybackOrchestrator::evaluateAbrSwitch(PlaybackContext& ctx) {
   std::string next_uri = internal::resolveUrl(ctx.master_url, ideal_variant.uri);
 
   if (next_uri != ctx.current_variant_uri) {
-    // segment_queue_.clear(); // Preserved to prevent buffer starvation
     ctx.current_variant_uri = std::move(next_uri);
     return true;
   }
