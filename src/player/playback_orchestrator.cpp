@@ -288,8 +288,12 @@ bool PlaybackOrchestrator::evaluateAbrSwitch(PlaybackContext& ctx) {
 
 void PlaybackOrchestrator::audioDownloadLoop(std::stop_token stop_token,
                                              std::string audio_playlist_url) {
-  auto audio_net =
-      std::make_unique<network::NetworkComponent>(std::make_unique<network::HttpClient>());
+  auto audio_http = std::make_unique<network::HttpClient>();
+  network::NetworkConfig audio_cfg{};
+  audio_cfg.timeout = std::chrono::seconds(15);
+  audio_cfg.ssl_verify = false;
+  audio_http->setNetworkConfig(audio_cfg);
+  auto audio_net = std::make_unique<network::NetworkComponent>(std::move(audio_http));
   uint64_t next_seq = 0;
   while (!stop_token.stop_requested()) {
     auto res = audio_net->downloadPlaylist(audio_playlist_url);
