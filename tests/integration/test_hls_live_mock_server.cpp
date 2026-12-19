@@ -191,3 +191,46 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorHandlesHttp403WithoutHanging) {
   EXPECT_LE(elapsed_ms, 500)
       << "orchestrator.stop() on 403 should return within 500ms, but took " << elapsed_ms << "ms";
 }
+TEST_F(HlsLiveMockServer, PlaybackOrchestratorSkipsSeparateAudioWhenDefaultIsMuxed) {
+  httplib::Server svr;
+  std::atomic<int> alt_audio_hits{0};
+
+  svr.Get("/master.m3u8", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(
+        "#EXTM3U\n"
+        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",DEFAULT=YES\n"
+        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",DEFAULT=NO,URI=\"alt_audio.m3u8\"\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,AUDIO=\"audios\"\n"
+        "video.m3u8\n",
+        "application/vnd.apple.mpegurl");
+  });
+  svr.Get("/video.m3u8", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n"
+        "#EXTINF:2.0,\nseg1.ts\n#EXT-X-ENDLIST\n",
+        "application/vnd.apple.mpegurl");
+  });
+  svr.Get("/seg1.ts", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(std::string(188, '\x47'), "video/mp2t");
+  });
+  svr.Get("/alt_audio.m3u8", [&](const httplib::Request&, httplib::Response& res) {
+    alt_audio_hits.fetch_add(1, std::memory_order_relaxed);
+    res.set_content("#EXTM3U\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl");
+  });
+
+  int port = svr.bind_to_any_port("127.0.0.1");
+  ASSERT_GT(port, 0);
+  std::jthread t([&]() { svr.listen_after_bind(); });
+
+  auto nc = std::make_unique<iptv::network::NetworkComponent>(
+      std::make_unique<iptv::network::HttpClient>());
+  iptv::player::PlaybackOrchestrator orch(std::move(nc));
+  orch.start("http://127.0.0.1:" + std::to_string(port) + "/master.m3u8");
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  orch.stop();
+  svr.stop();
+  t.join();
+
+  EXPECT_EQ(alt_audio_hits.load(), 0);
+  EXPECT_TRUE(orch.getAudioQueue().empty());
+}
