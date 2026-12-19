@@ -6,6 +6,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -181,6 +182,13 @@ void SdlAudioRenderer::render(decoder::DecodedFrame frame) {
     impl_->base_pts_ms.store(frame.pts / 1000, std::memory_order_release);
     impl_->base_samples_played.store(impl_->samples_played.load(std::memory_order_relaxed),
                                      std::memory_order_release);
+  }
+  while (impl_->is_playing.load(std::memory_order_relaxed) && !impl_->ring_buffer->isAborted() &&
+         impl_->ring_buffer->availableSpace() < frame.data.size()) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  if (impl_->ring_buffer->isAborted()) {
+    return;
   }
   impl_->ring_buffer->write(std::span<const uint8_t>{frame.data});
   impl_->frames_rendered.fetch_add(1, std::memory_order_relaxed);
