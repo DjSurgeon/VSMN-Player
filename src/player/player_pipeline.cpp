@@ -124,7 +124,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   impl->orchestrator_->start(parsed_url.url);
   auto& segment_queue = impl->orchestrator_->getQueue();
 
-  // Set up renderers
   if (cfg.headless && !getenv("SDL_AUDIODRIVER"))
     setenv("SDL_AUDIODRIVER", "dummy", 1);
   try {
@@ -142,7 +141,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   std::cout << "[mode] " << (cfg.headless ? "HEADLESS" : "WINDOWED (OpenGL)")
             << " | Target: " << cfg.url << "\n";
 
-  // Demux thread
   impl->demux_thread_ = std::jthread([&](std::stop_token st) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto bundle = segment_queue.pop(st);
@@ -199,7 +197,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
   });
 
-  // Separate HLS audio rendition demux/decode thread (parked when muxed)
   auto& audio_queue = impl->orchestrator_->getAudioQueue();
   impl->audio_demux_thread_ = std::jthread([&](std::stop_token st) {
     TsDemuxer audio_demuxer;
@@ -248,7 +245,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
   });
 
-  // Video decode thread
   impl->video_decode_thread_ = std::jthread([&](std::stop_token st) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto pkt = impl->video_packet_queue_.pop(st);
@@ -266,7 +262,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
   });
 
-  // Timer thread
   if (cfg.duration_sec > 0) {
     impl->timer_thread_ = std::jthread(
         [d = cfg.duration_sec, &sf = stop_flag, &vb = impl->video_buffer_](std::stop_token st) {
@@ -282,7 +277,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
         });
   }
 
-  // Pre-buffering phase
   std::cout << "[info] Pre-buffering video frames before audio start...\n";
   auto bs = std::chrono::steady_clock::now();
   while (!stop_flag.load(std::memory_order_acquire)) {
@@ -300,7 +294,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   if (impl->audio_renderer_)
     impl->audio_renderer_->play();
 
-  // Main render loop
   auto st = std::chrono::steady_clock::now();
   auto ls = st;
   size_t fr = 0, lfr = 0;
@@ -355,7 +348,6 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
   }
 
-  // Shutdown sequence
   if (impl->demux_thread_.joinable())
     impl->demux_thread_.request_stop();
   if (impl->video_decode_thread_.joinable())
