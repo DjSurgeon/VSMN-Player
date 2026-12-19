@@ -11,6 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  SDL_AUDIODRIVER: dummy
+
 jobs:
   # ════════════════════════════════════════════════════════════════════
   # STATIC ANALYSIS - Fast feedback
@@ -48,7 +51,7 @@ jobs:
           echo "Running clang-tidy..."
           find src -name "*.cpp" -o -name "*.h" | head -5 | while read file; do
             if [ -f "$file" ]; then
-              clang-tidy "$file" -- -I/workspace -std=c++20 || true
+              clang-tidy "$file" -- -Iinclude -std=c++20 || true
             fi
           done
           echo "✅ Static analysis complete"
@@ -64,8 +67,12 @@ jobs:
         run: |
           sudo apt-get install -y shellcheck
           echo "Running shellcheck on all scripts..."
-          find scripts -name "*.sh" -print0 | xargs -0 shellcheck
+          find scripts -name "*.sh" -print0 | xargs -0 -r shellcheck
           echo "✅ Shell scripts are clean"
+
+      - name: Enforce <= 300 LOC per source/header file
+        run: |
+          python3 -c 'import glob, sys; over = [(sum(1 for _ in open(f)), f) for f in glob.glob("src/**/*.cpp", recursive=True) + glob.glob("src/**/*.hpp", recursive=True) + glob.glob("include/**/*.hpp", recursive=True) if sum(1 for _ in open(f)) > 300]; print("OVER_300_LOC:", over); sys.exit(1 if over else 0)'
 
   # ════════════════════════════════════════════════════════════════════
   # CODE COVERAGE - Generates gcovr reports
