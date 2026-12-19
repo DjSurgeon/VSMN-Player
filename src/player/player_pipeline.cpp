@@ -306,7 +306,10 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       impl->stats_.buffer_underruns = un;
       std::cout << "\r[playback] Frames: " << fr << " | FPS: " << std::fixed
                 << std::setprecision(1) << fps
-                << " | SyncErr: " << se_ms << "ms | Underruns: " << un << "\033[K"
+                << " | SyncErr: " << se_ms << "ms | Underruns: " << un
+                << " | DropB: "
+                << (impl->audio_renderer_ ? impl->audio_renderer_->getAudioStats().dropped_bytes : 0)
+                << "\033[K"
                 << std::flush;
       ls = n;
     }
