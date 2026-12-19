@@ -69,9 +69,8 @@ TEST(PlaylistEdgeCasesTest, PlutoTvSuperLongJwtTokenUrl) {
       "#EXT-X-TARGETDURATION:6\n"
       "#EXT-X-MEDIA-SEQUENCE:1\n"
       "#EXTINF:6.0,\n"
-      "https://cfd-v4-service-channel-stitcher-useast1-1.prd.pluto.tv/session/"
-      + long_path +
-      "\n";
+      "https://cfd-v4-service-channel-stitcher-useast1-1.prd.pluto.tv/session/" +
+      long_path + "\n";
 
   auto result = M3u8Parser::parse({content});
   // Parser should extract the URI accurately without truncation or buffer overflow
@@ -81,7 +80,8 @@ TEST(PlaylistEdgeCasesTest, PlutoTvSuperLongJwtTokenUrl) {
     EXPECT_EQ(playlist.segments.size(), 1);
     // The URI should be preserved; verify it's very long (close to original)
     EXPECT_GT(playlist.segments[0].uri.size(), 100UL)
-        << "URI should be preserved without truncation, got size " << playlist.segments[0].uri.size();
+        << "URI should be preserved without truncation, got size "
+        << playlist.segments[0].uri.size();
     // Should contain the expected base
     EXPECT_TRUE(playlist.segments[0].uri.find("pluto.tv") != std::string::npos)
         << "URI should contain pluto.tv host";
@@ -100,7 +100,8 @@ TEST(PlaylistEdgeCasesTest, MultiAudioGroupAndSubtitlesIgnoredOrHandledGracefull
       "#EXT-X-VERSION:3\n"
       "#EXT-X-STREAM-INF:BANDWIDTH=2500000,AUDIO=\"audio-aac\"\n"
       "video.m3u8\n"
-      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio-aac\",NAME=\"Spanish\",DEFAULT=YES,URI=\"audio_es.m3u8\"\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio-aac\",NAME=\"Spanish\",DEFAULT=YES,URI=\"audio_es."
+      "m3u8\"\n"
       "#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1280x720\n"
       "1080p.m3u8\n"
       "#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=640x360\n"
@@ -113,8 +114,7 @@ TEST(PlaylistEdgeCasesTest, MultiAudioGroupAndSubtitlesIgnoredOrHandledGracefull
     EXPECT_EQ(playlist.type, PlaylistType::Master);
     EXPECT_GT(playlist.variants.size(), 0u);
     // Should have at least the video variants
-    EXPECT_GE(playlist.variants.size(), 3u)
-        << "Should have at least 3 video variants";
+    EXPECT_GE(playlist.variants.size(), 3u) << "Should have at least 3 video variants";
     // Verify variants are sorted by bandwidth (Fast Start strategy)
     for (size_t i = 1; i < playlist.variants.size(); ++i) {
       EXPECT_GE(playlist.variants[i].bandwidth, playlist.variants[i - 1].bandwidth)
@@ -161,8 +161,7 @@ TEST(PlaylistEdgeCasesTest, DirtyExtinfTagsWithAttributes) {
     EXPECT_EQ(playlist.segments[0].uri, "seg.ts");
     // Duration parsing: the parser extracts the numeric part before any attributes
     // The tag "#EXTINF:10.0 ..." should yield duration 10.0
-    EXPECT_EQ(playlist.segments[0].duration.count(), 10.0)
-        << "Duration should be parsed as 10.0s";
+    EXPECT_EQ(playlist.segments[0].duration.count(), 10.0) << "Duration should be parsed as 10.0s";
   } else {
     FAIL() << "Parser failed on dirty EXTINF tags: " << result.error().message;
   }
@@ -200,9 +199,11 @@ TEST(PlaylistEdgeCasesTest, ParsesExtXMediaAudioRenditionsAndGroupId) {
   const std::string manifest =
       "#EXTM3U\n"
       "#EXT-X-VERSION:4\n"
-      "#EXT-X-STREAM-INF:BANDWIDTH=5572050,RESOLUTION=1920x1080,FRAME-RATE=25.000,AUDIO=\"program_audio\"\n"
+      "#EXT-X-STREAM-INF:BANDWIDTH=5572050,RESOLUTION=1920x1080,FRAME-RATE=25.000,AUDIO=\"program_"
+      "audio\"\n"
       "Live_1080_5000k.m3u8\n"
-      "#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE=\"ita\",NAME=\"Italiano\",AUTOSELECT=YES,DEFAULT=YES,GROUP-ID=\"program_audio\",URI=\"Live_aac128.m3u8\"\n";
+      "#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE=\"ita\",NAME=\"Italiano\",AUTOSELECT=YES,DEFAULT=YES,GROUP-"
+      "ID=\"program_audio\",URI=\"Live_aac128.m3u8\"\n";
 
   auto result = iptv::manifest::M3u8Parser::parse({manifest});
   ASSERT_TRUE(result.hasValue());
@@ -219,8 +220,10 @@ TEST(PlaylistEdgeCasesTest, ParsesExtXMediaAudioRenditionsAndGroupId) {
 TEST(PlaylistEdgeCasesTest, ParsesDefaultMuxedAudioRenditionWithoutUri) {
   const std::string manifest =
       "#EXTM3U\n"
-      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",LANGUAGE=\"spa\",DEFAULT=YES,AUTOSELECT=YES\n"
-      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",LANGUAGE=\"qaa\",DEFAULT=NO,URI=\"orig.m3u8\"\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",LANGUAGE=\"spa\",DEFAULT="
+      "YES,AUTOSELECT=YES\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",LANGUAGE=\"qaa\",DEFAULT=NO,"
+      "URI=\"orig.m3u8\"\n"
       "#EXT-X-STREAM-INF:BANDWIDTH=3012608,RESOLUTION=1280x720,AUDIO=\"audios\"\n"
       "la1_720.m3u8\n";
 
