@@ -22,7 +22,7 @@ namespace {
 
 
 struct FormatContextDeleter {
-  void operator()(AVFormatContext* ctx) const noexcept { avformat_free_context(ctx); }
+  void operator()(AVFormatContext* ctx) const noexcept { avformat_close_input(&ctx); }
 };
 
 struct CodecContextDeleter {
@@ -38,7 +38,12 @@ struct PacketDeleter {
 };
 
 struct AvioContextDeleter {
-  void operator()(AVIOContext* ctx) const noexcept { avio_context_free(&ctx); };
+  void operator()(AVIOContext* ctx) const noexcept {
+    if (ctx) {
+      av_freep(&ctx->buffer);
+      avio_context_free(&ctx);
+    }
+  }
 };
 
 using FormatCtxPtr = std::unique_ptr<AVFormatContext, FormatContextDeleter>;
