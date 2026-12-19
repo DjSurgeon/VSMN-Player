@@ -87,7 +87,7 @@ std::optional<ParseError> handleMedia(std::string_view line, ParseContext& ctx) 
       rendition.is_default = (attr->value == "YES");
     }
   }
-  if (type == "AUDIO" && !rendition.group_id.empty() && !rendition.uri.empty()) {
+  if (type == "AUDIO" && !rendition.group_id.empty()) {
     ctx.playlist.audio_renditions.push_back(rendition);
   }
   return std::nullopt;
