@@ -8,7 +8,20 @@ Our source code is meticulously documented using the **Doxygen** standard format
 
 In the future, we will integrate `breathe` or `moxygen` into MkDocs to automatically extract the Doxygen comments from headers like `http_response.hpp`, `http_client.hpp`, and `iptv/decoder/*.hpp` and render them seamlessly here.
 
-### Example: Decoder Interfaces and Error Handling
+### Public Concrete API Surface (`include/iptv/`)
+
+Following strict YAGNI, single-implementation virtual interfaces were removed in favor of concrete, testable classes:
+
+| Subsystem | Header Directory | Concrete Classes |
+|-----------|------------------|------------------|
+| **Network** | `include/iptv/network/` | `HttpClient`, `HttpResponse`, `NetworkConfig`, `IHttpClient` (mockable boundary) |
+| **Manifest** | `include/iptv/manifest/` | `Playlist`, `HlsParser`, `AudioRenditionRef`, `VariantStreamRef` |
+| **Demux** | `include/iptv/demux/` | `TsDemuxer` |
+| **Decoder** | `include/iptv/decoder/` | `FFmpegDecoder`, `FFmpegAudioDecoder`, `PtsFrameBuffer` |
+| **Renderer** | `include/iptv/renderer/` | `OpenGLRenderer`, `SdlAudioRenderer`, `AudioRingBuffer`, `ClockPacer` |
+| **Player** | `include/iptv/player/` | `PlaybackOrchestrator`, `PlayerPipeline` |
+
+### Example: Decoder Error Handling
 
 Our API is designed to be highly self-descriptive and explicit. For example, `DecoderException` and the `DecoderError` enum clearly type all failure states across the decoding plane:
 
