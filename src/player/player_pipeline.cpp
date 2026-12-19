@@ -1,18 +1,19 @@
 #include "iptv/player/player_pipeline.hpp"
-#include "internal/url_resolver.hpp"
 
-#include <cstdint>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <iomanip>
+#include <iostream>
 #include <memory>
 #include <span>
 #include <string>
 #include <thread>
 #include <vector>
-#include <cstdlib>
-#include <iostream>
-#include <iomanip>
+
+#include "internal/url_resolver.hpp"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -34,18 +35,18 @@ extern "C" {
 
 namespace iptv::player {
 
-using iptv::network::HttpClient;
-using iptv::network::NetworkConfig;
-using iptv::network::NetworkComponent;
-using iptv::demux::DemuxedPacket;
-using iptv::demux::TsDemuxer;
+using iptv::ConcurrentQueue;
 using iptv::decoder::FFmpegAudioDecoder;
 using iptv::decoder::FFmpegDecoder;
+using iptv::demux::DemuxedPacket;
+using iptv::demux::TsDemuxer;
+using iptv::network::HttpClient;
+using iptv::network::NetworkComponent;
+using iptv::network::NetworkConfig;
+using iptv::renderer::ClockPacer;
+using iptv::renderer::OpenGLRenderer;
 using iptv::renderer::PtsFrameBuffer;
 using iptv::renderer::SdlAudioRenderer;
-using iptv::renderer::OpenGLRenderer;
-using iptv::renderer::ClockPacer;
-using iptv::ConcurrentQueue;
 
 struct PlayerPipeline::Impl {
   PlayerConfig config_;
@@ -69,23 +70,34 @@ struct PlayerPipeline::Impl {
   Impl(PlayerConfig config) : config_(std::move(config)) {}
 };
 
-PlayerPipeline::PlayerPipeline(PlayerConfig config) : pimpl_(std::make_unique<Impl>(std::move(config))) {}
+PlayerPipeline::PlayerPipeline(PlayerConfig config)
+    : pimpl_(std::make_unique<Impl>(std::move(config))) {}
 
 PlayerPipeline::~PlayerPipeline() { stop(); }
 
 void PlayerPipeline::stop() {
-  if (pimpl_->demux_thread_.joinable()) pimpl_->demux_thread_.request_stop();
-  if (pimpl_->audio_demux_thread_.joinable()) pimpl_->audio_demux_thread_.request_stop();
-  if (pimpl_->video_decode_thread_.joinable()) pimpl_->video_decode_thread_.request_stop();
-  if (pimpl_->timer_thread_.joinable()) pimpl_->timer_thread_.request_stop();
+  if (pimpl_->demux_thread_.joinable())
+    pimpl_->demux_thread_.request_stop();
+  if (pimpl_->audio_demux_thread_.joinable())
+    pimpl_->audio_demux_thread_.request_stop();
+  if (pimpl_->video_decode_thread_.joinable())
+    pimpl_->video_decode_thread_.request_stop();
+  if (pimpl_->timer_thread_.joinable())
+    pimpl_->timer_thread_.request_stop();
   pimpl_->video_buffer_.abort();
   pimpl_->video_packet_queue_.abort();
-  if (pimpl_->audio_renderer_) pimpl_->audio_renderer_->stop();
-  if (pimpl_->orchestrator_) pimpl_->orchestrator_->stop();
-  if (pimpl_->demux_thread_.joinable()) pimpl_->demux_thread_.join();
-  if (pimpl_->audio_demux_thread_.joinable()) pimpl_->audio_demux_thread_.join();
-  if (pimpl_->video_decode_thread_.joinable()) pimpl_->video_decode_thread_.join();
-  if (pimpl_->timer_thread_.joinable()) pimpl_->timer_thread_.join();
+  if (pimpl_->audio_renderer_)
+    pimpl_->audio_renderer_->stop();
+  if (pimpl_->orchestrator_)
+    pimpl_->orchestrator_->stop();
+  if (pimpl_->demux_thread_.joinable())
+    pimpl_->demux_thread_.join();
+  if (pimpl_->audio_demux_thread_.joinable())
+    pimpl_->audio_demux_thread_.join();
+  if (pimpl_->video_decode_thread_.joinable())
+    pimpl_->video_decode_thread_.join();
+  if (pimpl_->timer_thread_.joinable())
+    pimpl_->timer_thread_.join();
   iptv::network::shutdown();
 }
 
@@ -101,11 +113,13 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   NetworkConfig net_cfg{};
   net_cfg.timeout = std::chrono::seconds(15);
   net_cfg.ssl_verify = false;
-  if (!parsed_url.user_agent.empty()) net_cfg.user_agent = parsed_url.user_agent;
-  if (!parsed_url.referer.empty()) net_cfg.referer = parsed_url.referer;
+  if (!parsed_url.user_agent.empty())
+    net_cfg.user_agent = parsed_url.user_agent;
+  if (!parsed_url.referer.empty())
+    net_cfg.referer = parsed_url.referer;
   http_client.setNetworkConfig(net_cfg);
-  auto nc = std::make_unique<NetworkComponent>(
-      std::make_unique<HttpClient>(std::move(http_client)));
+  auto nc =
+      std::make_unique<NetworkComponent>(std::make_unique<HttpClient>(std::move(http_client)));
   impl->orchestrator_ = std::make_unique<PlaybackOrchestrator>(std::move(nc));
   impl->orchestrator_->start(parsed_url.url);
   auto& segment_queue = impl->orchestrator_->getQueue();
@@ -115,12 +129,15 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     setenv("SDL_AUDIODRIVER", "dummy", 1);
   try {
     impl->audio_renderer_ = std::make_unique<SdlAudioRenderer>(48000, 2);
-  } catch (...) {}
+  } catch (...) {
+  }
   if (!cfg.headless) {
     try {
       impl->gl_renderer_ =
           std::make_unique<OpenGLRenderer>(cfg.window_width, cfg.window_height, false, false, true);
-    } catch (...) { cfg.headless = true; }
+    } catch (...) {
+      cfg.headless = true;
+    }
   }
   std::cout << "[mode] " << (cfg.headless ? "HEADLESS" : "WINDOWED (OpenGL)")
             << " | Target: " << cfg.url << "\n";
@@ -129,7 +146,12 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   impl->demux_thread_ = std::jthread([&](std::stop_token st) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto bundle = segment_queue.pop(st);
-      if (!bundle.has_value()) { if (st.stop_requested()) break; std::this_thread::yield(); continue; }
+      if (!bundle.has_value()) {
+        if (st.stop_requested())
+          break;
+        std::this_thread::yield();
+        continue;
+      }
       iptv::demux::DemuxResult res;
       try {
         res = impl->demuxer_.demuxExtended(std::span<const uint8_t>(bundle->raw_buffer));
@@ -158,14 +180,18 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       }
 
       for (auto& pkt : res.packets) {
-        if (stop_flag.load(std::memory_order_acquire)) break;
+        if (stop_flag.load(std::memory_order_acquire))
+          break;
         if (pkt.stream_index == res.audio_stream_index && res.audio_stream_index >= 0) {
           try {
-            auto frames = impl->audio_decoder_->decode(
-                std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            auto frames =
+                impl->audio_decoder_->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
             for (auto& f : frames)
-              if (impl->audio_renderer_) impl->audio_renderer_->render(std::move(f));
-          } catch (...) { continue; }
+              if (impl->audio_renderer_)
+                impl->audio_renderer_->render(std::move(f));
+          } catch (...) {
+            continue;
+          }
         } else if (pkt.stream_index == res.video_stream_index && res.video_stream_index >= 0) {
           impl->video_packet_queue_.push(std::move(pkt));
         }
@@ -182,7 +208,8 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto bundle = audio_queue.pop(st);
       if (!bundle.has_value()) {
-        if (st.stop_requested()) break;
+        if (st.stop_requested())
+          break;
         std::this_thread::yield();
         continue;
       }
@@ -192,7 +219,8 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       } catch (const std::exception&) {
         continue;
       }
-      std::string codec = (res.audio_codec.empty() || res.audio_codec == "none") ? "aac" : res.audio_codec;
+      std::string codec =
+          (res.audio_codec.empty() || res.audio_codec == "none") ? "aac" : res.audio_codec;
       if (!sep_audio_dec || codec != sep_audio_codec) {
         try {
           sep_audio_dec = std::make_unique<FFmpegAudioDecoder>(codec);
@@ -202,14 +230,19 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
         }
       }
       for (auto& pkt : res.packets) {
-        if (stop_flag.load(std::memory_order_acquire) || st.stop_requested()) break;
+        if (stop_flag.load(std::memory_order_acquire) || st.stop_requested())
+          break;
         if (pkt.stream_index == res.audio_stream_index && res.audio_stream_index >= 0) {
           try {
-            auto frames = sep_audio_dec->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
+            auto frames =
+                sep_audio_dec->decode(std::span<const uint8_t>(pkt.data), pkt.pts, pkt.dts);
             for (auto& f : frames) {
-              if (impl->audio_renderer_) impl->audio_renderer_->render(std::move(f));
+              if (impl->audio_renderer_)
+                impl->audio_renderer_->render(std::move(f));
             }
-          } catch (...) { continue; }
+          } catch (...) {
+            continue;
+          }
         }
       }
     }
@@ -219,28 +252,34 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   impl->video_decode_thread_ = std::jthread([&](std::stop_token st) {
     while (!st.stop_requested() && !stop_flag.load(std::memory_order_acquire)) {
       auto pkt = impl->video_packet_queue_.pop(st);
-      if (!pkt.has_value()) continue;
+      if (!pkt.has_value())
+        continue;
       try {
-        auto frames = impl->video_decoder_->decode(
-            std::span<const uint8_t>(pkt->data), pkt->pts, pkt->dts);
-        for (auto& f : frames) if (!impl->video_buffer_.push(std::move(f))) break;
-      } catch (...) { continue; }
+        auto frames =
+            impl->video_decoder_->decode(std::span<const uint8_t>(pkt->data), pkt->pts, pkt->dts);
+        for (auto& f : frames)
+          if (!impl->video_buffer_.push(std::move(f)))
+            break;
+      } catch (...) {
+        continue;
+      }
     }
   });
 
   // Timer thread
   if (cfg.duration_sec > 0) {
-    impl->timer_thread_ = std::jthread([d = cfg.duration_sec, &sf = stop_flag, &vb = impl->video_buffer_](std::stop_token st) {
-      auto dl = std::chrono::steady_clock::now() + std::chrono::seconds(d);
-      while (!st.stop_requested() && !sf.load(std::memory_order_acquire)) {
-        if (std::chrono::steady_clock::now() >= dl) {
-          sf.store(true, std::memory_order_release);
-          vb.abort();
-          break;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      }
-    });
+    impl->timer_thread_ = std::jthread(
+        [d = cfg.duration_sec, &sf = stop_flag, &vb = impl->video_buffer_](std::stop_token st) {
+          auto dl = std::chrono::steady_clock::now() + std::chrono::seconds(d);
+          while (!st.stop_requested() && !sf.load(std::memory_order_acquire)) {
+            if (std::chrono::steady_clock::now() >= dl) {
+              sf.store(true, std::memory_order_release);
+              vb.abort();
+              break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+          }
+        });
   }
 
   // Pre-buffering phase
@@ -258,7 +297,8 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
-  if (impl->audio_renderer_) impl->audio_renderer_->play();
+  if (impl->audio_renderer_)
+    impl->audio_renderer_->play();
 
   // Main render loop
   auto st = std::chrono::steady_clock::now();
@@ -273,7 +313,8 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     }
     auto fo = impl->video_buffer_.pop_for(std::chrono::milliseconds(20));
     if (!fo.has_value()) {
-      if (impl->video_buffer_.isAborted() || stop_flag.load(std::memory_order_acquire)) break;
+      if (impl->video_buffer_.isAborted() || stop_flag.load(std::memory_order_acquire))
+        break;
       continue;
     }
     auto f = std::move(*fo);
@@ -283,8 +324,10 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     ClockPacer::PacingDecision dc = (ap2 >= 0)
                                         ? cp.evaluateAudioMaster(pts_ms, ap2)
                                         : cp.evaluate(pts_ms, std::chrono::steady_clock::now());
-    if (dc.drop_frame) continue;
-    if (dc.wait_ms > 0 && !cp.wait(dc.wait_ms, stop_flag)) break;
+    if (dc.drop_frame)
+      continue;
+    if (dc.wait_ms > 0 && !cp.wait(dc.wait_ms, stop_flag))
+      break;
     if (!cfg.headless && impl->gl_renderer_ && impl->gl_renderer_->isContextActive()) {
       impl->gl_renderer_->render(std::move(f));
       fr++;
@@ -297,35 +340,40 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     if (se >= 1.0) {
       double fps = se > 0 ? double(fr - lfr) / se : 0;
       lfr = fr;
-      uint64_t un = impl->audio_renderer_
-                        ? impl->audio_renderer_->getAudioStats().buffer_underruns
-                        : 0;
+      uint64_t un =
+          impl->audio_renderer_ ? impl->audio_renderer_->getAudioStats().buffer_underruns : 0;
       impl->stats_.frames_rendered = fr;
       impl->stats_.current_fps = fps;
       impl->stats_.sync_error_ms = se_ms;
       impl->stats_.buffer_underruns = un;
-      std::cout << "\r[playback] Frames: " << fr << " | FPS: " << std::fixed
-                << std::setprecision(1) << fps
-                << " | SyncErr: " << se_ms << "ms | Underruns: " << un
-                << " | DropB: "
-                << (impl->audio_renderer_ ? impl->audio_renderer_->getAudioStats().dropped_bytes : 0)
-                << "\033[K"
-                << std::flush;
+      std::cout << "\r[playback] Frames: " << fr << " | FPS: " << std::fixed << std::setprecision(1)
+                << fps << " | SyncErr: " << se_ms << "ms | Underruns: " << un << " | DropB: "
+                << (impl->audio_renderer_ ? impl->audio_renderer_->getAudioStats().dropped_bytes
+                                          : 0)
+                << "\033[K" << std::flush;
       ls = n;
     }
   }
 
   // Shutdown sequence
-  if (impl->demux_thread_.joinable()) impl->demux_thread_.request_stop();
-  if (impl->video_decode_thread_.joinable()) impl->video_decode_thread_.request_stop();
-  if (impl->timer_thread_.joinable()) impl->timer_thread_.request_stop();
+  if (impl->demux_thread_.joinable())
+    impl->demux_thread_.request_stop();
+  if (impl->video_decode_thread_.joinable())
+    impl->video_decode_thread_.request_stop();
+  if (impl->timer_thread_.joinable())
+    impl->timer_thread_.request_stop();
   impl->video_buffer_.abort();
   impl->video_packet_queue_.abort();
-  if (impl->audio_renderer_) impl->audio_renderer_->stop();
-  if (impl->orchestrator_) impl->orchestrator_->stop();
-  if (impl->demux_thread_.joinable()) impl->demux_thread_.join();
-  if (impl->video_decode_thread_.joinable()) impl->video_decode_thread_.join();
-  if (impl->timer_thread_.joinable()) impl->timer_thread_.join();
+  if (impl->audio_renderer_)
+    impl->audio_renderer_->stop();
+  if (impl->orchestrator_)
+    impl->orchestrator_->stop();
+  if (impl->demux_thread_.joinable())
+    impl->demux_thread_.join();
+  if (impl->video_decode_thread_.joinable())
+    impl->video_decode_thread_.join();
+  if (impl->timer_thread_.joinable())
+    impl->timer_thread_.join();
   iptv::network::shutdown();
   std::cout << "\n[shutdown] Playback stopped. Total frames rendered: " << fr << "\n";
 }
