@@ -188,3 +188,37 @@ TEST_F(HttpClientAdvancedTest, RedirectStorm) {
   std::string content(body.begin(), body.end());
   EXPECT_EQ(content, "Target Reached");
 }
+
+
+TEST_F(HttpClientAdvancedTest, SendsCustomUserAgentAndRefererAndStripsCrlf) {
+  httplib::Server svr;
+  std::string got_ua;
+  std::string got_ref;
+  bool got_injected = false;
+
+  svr.Get("/headers", [&](const httplib::Request& req, httplib::Response& res) {
+    if (req.has_header("User-Agent")) got_ua = req.get_header_value("User-Agent");
+    if (req.has_header("Referer")) got_ref = req.get_header_value("Referer");
+    if (req.has_header("X-Injected")) got_injected = true;
+    res.set_content("ok", "text/plain");
+  });
+
+  int port = svr.bind_to_any_port("127.0.0.1");
+  ASSERT_GT(port, 0);
+  std::jthread t([&]() { svr.listen_after_bind(); });
+
+  iptv::network::HttpClient client;
+  iptv::network::NetworkConfig cfg;
+  cfg.user_agent = "CustomAgent/1.0\r\nX-Injected: bad";
+  cfg.referer = "https://example.org/player\r\nX-Injected: bad";
+  client.setNetworkConfig(cfg);
+
+  auto resp = client.download("http://127.0.0.1:" + std::to_string(port) + "/headers");
+  svr.stop();
+  t.join();
+
+  EXPECT_EQ(resp.getStatusCode(), iptv::network::HttpStatusCode::Ok);
+  EXPECT_EQ(got_ua, "CustomAgent/1.0X-Injected: bad");
+  EXPECT_EQ(got_ref, "https://example.org/playerX-Injected: bad");
+  EXPECT_FALSE(got_injected);
+}
