@@ -65,18 +65,23 @@ ParsedStreamUrl parsePipeHeaders(std::string_view raw_url) {
     std::string s;
     s.reserve(v.size());
     for (char c : v) {
-      if (c != '\r' && c != '\n') s.push_back(c);
+      if (c != '\r' && c != '\n')
+        s.push_back(c);
     }
     return s;
   };
   auto iequals = [](std::string_view a, std::string_view b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size())
+      return false;
     for (size_t i = 0; i < a.size(); ++i) {
       unsigned char ca = static_cast<unsigned char>(a[i]);
       unsigned char cb = static_cast<unsigned char>(b[i]);
-      if (ca >= 'A' && ca <= 'Z') ca += 32;
-      if (cb >= 'A' && cb <= 'Z') cb += 32;
-      if (ca != cb) return false;
+      if (ca >= 'A' && ca <= 'Z')
+        ca += 32;
+      if (cb >= 'A' && cb <= 'Z')
+        cb += 32;
+      if (ca != cb)
+        return false;
     }
     return true;
   };
@@ -86,7 +91,8 @@ ParsedStreamUrl parsePipeHeaders(std::string_view raw_url) {
     std::string_view token = (sep == std::string_view::npos) ? params : params.substr(0, sep);
     params = (sep == std::string_view::npos) ? std::string_view{} : params.substr(sep + 1);
     const size_t eq = token.find('=');
-    if (eq == std::string_view::npos) continue;
+    if (eq == std::string_view::npos)
+      continue;
     std::string_view key = token.substr(0, eq);
     std::string_view val = token.substr(eq + 1);
     if (iequals(key, "user-agent")) {
