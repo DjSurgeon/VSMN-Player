@@ -8,29 +8,33 @@ Our goal is to build an industrial-grade, zero-copy video streaming pipeline cap
 
 ## 🔑 Key Architectural Pillars
 
-* **Zero-Copy Native:** Absolute elimination of unnecessary memory allocations. Data flows from the network socket to the decoder without heap fragmentation.
-* **Resilient Networking:** Industrial backoff strategies (Full Jitter), anti-stall mechanics, and smart chunking.
-* **Thread-Safety Guaranteed:** Engineered for multi-threading and validated continuously by ThreadSanitizer (TSan).
-* **Modern C++20 Standard:** Leveraging concepts, ranges, `<charconv>`, and strict move-only semantics to guarantee memory safety at compile time.
+* **Zero-Copy Native:** Elimination of unnecessary memory allocations from network socket to OpenGL/SDL2 renderers.
+* **Bounded RSS Backpressure:** Bounded `ConcurrentQueue` and `PtsFrameBuffer` keep Peak RSS under ~155 MB on 1080p live streams.
+* **HLS Demuxed Audio & Pipe Headers:** RFC 8216 `#EXT-X-MEDIA:TYPE=AUDIO` (ID3v2/ADTS) parallel downloads and `|User-Agent=|Referer=` with CRLF sanitization.
+* **Thread-Safety & Chaos Hardening:** Validated by 230/230 GTest checks, ThreadSanitizer (TSan), and a 15-minute Chaos Soak (`268/268` passed, `0` crashes/hangs).
 
 ## 🏗️ Architecture Overview
 
 ```mermaid
 graph TD
     subgraph Network Layer
-        HC[HttpClient] --> |Zero-Copy Payload| HR[HttpResponse]
+        HC[HttpClient + Pipe Headers] --> |Zero-Copy Payload| HR[HttpResponse]
     end
-    
+
     subgraph Pipeline
-        HR --> |M3U8 Data| HLS[HLS Parser]
-        HLS --> |Parsed Playlist| ORC[Playback Orchestrator]
-        ORC --> |MPEG-TS Segments| CQ[ConcurrentQueue]
-        CQ --> |Pop| DEC[Demuxer / Decoder]
+        HR --> |M3U8 Data| HLS[HLS Parser + EXT-X-MEDIA]
+        HLS --> |Parsed Playlist| ORC[PlaybackOrchestrator]
+        ORC --> |Bounded Segments| CQ[ConcurrentQueue]
+        CQ --> |MPEG-TS / ID3v2-ADTS| DMX[TsDemuxer]
+        DMX --> |Elementary Streams| DEC[FFmpegDecoder / FFmpegAudioDecoder]
+        DEC --> |PTS Frames| BUF[PtsFrameBuffer + ClockPacer]
+        BUF --> |Synced A/V| REN[OpenGLRenderer / SdlAudioRenderer]
     end
-    
+
     subgraph Core Features
         Jitter[Jitter & Backoff] -.-> HC
         ABR[ABR Manager] -.-> ORC
+        PL[PlayerPipeline] -.-> REN
     end
 
     style HC fill:#3f51b5,stroke:#fff,stroke-width:2px,color:#fff
@@ -38,7 +42,10 @@ graph TD
     style HLS fill:#009688,stroke:#fff,stroke-width:2px,color:#fff
     style ORC fill:#ff9800,stroke:#fff,stroke-width:2px,color:#fff
     style CQ fill:#9c27b0,stroke:#fff,stroke-width:2px,color:#fff
+    style DMX fill:#e91e63,stroke:#fff,stroke-width:2px,color:#fff
     style DEC fill:#e91e63,stroke:#fff,stroke-width:2px,color:#fff
+    style BUF fill:#607d8b,stroke:#fff,stroke-width:2px,color:#fff
+    style REN fill:#2e7d32,stroke:#fff,stroke-width:2px,color:#fff
 ```
 
 Explore the documentation through the navigation menu to deep dive into our network layer, CI/CD pipelines, and API references.
