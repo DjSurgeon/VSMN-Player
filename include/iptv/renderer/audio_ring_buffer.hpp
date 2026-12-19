@@ -126,6 +126,7 @@ public:
     }
 
     void clear() noexcept {
+    dropped_bytes_.store(0, std::memory_order_relaxed);
         std::lock_guard<std::mutex> lock(mutex_);
         read_pos_ = 0;
         write_pos_ = 0;
@@ -165,6 +166,10 @@ public:
         return buffer_.size() - size_;
     }
 
+    uint64_t droppedBytes() const noexcept {
+        return dropped_bytes_.load(std::memory_order_relaxed);
+    }
+
 private:
     static size_t alignDown(size_t value, size_t alignment) noexcept {
         return value - (value % alignment);
@@ -178,13 +183,14 @@ private:
 
     void dropOldest(size_t bytes) {
         if (bytes >= size_) {
-            // Drop everything
+            dropped_bytes_.fetch_add(size_, std::memory_order_relaxed);
             read_pos_ = write_pos_;
             size_ = 0;
             return;
         }
 
         const size_t aligned_bytes = alignDown(bytes, frame_alignment_);
+        dropped_bytes_.fetch_add(aligned_bytes, std::memory_order_relaxed);
         read_pos_ = (read_pos_ + aligned_bytes) % buffer_.size();
         size_ -= aligned_bytes;
     }
@@ -196,6 +202,7 @@ private:
     size_t size_;
     mutable std::mutex mutex_;
     std::atomic<bool> aborted_;
+    std::atomic<uint64_t> dropped_bytes_{0};
 };
 
 } // namespace iptv::renderer
