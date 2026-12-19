@@ -34,8 +34,6 @@ ClockPacer::PacingDecision ClockPacer::evaluate(
   auto diff_ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(target_wall_time - now).count();
 
-  // Check for discontinuity: if PTS drifted by more than discontinuity threshold forward or
-  // backward
   if (diff_ms < -discontinuity_threshold_ms_ || diff_ms > discontinuity_threshold_ms_) {
     reset();
     return {0, true};
@@ -53,36 +51,30 @@ ClockPacer::PacingDecision ClockPacer::evaluateAudioMaster(int64_t video_pts_ms,
                                                            int64_t audio_pts_ms) noexcept {
   int64_t diff = video_pts_ms - audio_pts_ms;
 
-  // Discontinuity check: PTS jump > threshold
   if (std::abs(diff) > discontinuity_threshold_ms_) {
     last_video_pts_ = video_pts_ms;
     return {0, true, false};
   }
 
-  // Calculate nominal frame duration with clamping [10ms, 200ms]
   int64_t delta_pts = video_pts_ms - last_video_pts_;
   int64_t duration = (delta_pts >= 10 && delta_pts <= 200) ? delta_pts : last_nominal_duration_ms_;
   last_video_pts_ = video_pts_ms;
   last_nominal_duration_ms_ = duration;
 
-  // Severe lag: video lagging audio by > 100ms. Drop frame to catch up!
   if (diff < -100) {
     return {0, false, true};
   }
 
-  // In sync within +/- 20ms deadband: maintain pure smooth nominal frame duration
   if (std::abs(diff) <= 20) {
     return {duration, false, false};
   }
 
-  // Video leads audio: slow down gently
   if (diff > 20) {
     int64_t slow_step = (diff <= 100) ? std::min<int64_t>(diff - 20, 10) : (diff - 20);
     int64_t wait_ms = std::min<int64_t>(duration + slow_step, max_wait_ms_);
     return {wait_ms, false, false};
   }
 
-  // Video lags audio: speed up gently
   int64_t speed_step = std::min<int64_t>(-diff - 20, 10);
   int64_t wait_ms = std::max<int64_t>(5, duration - speed_step);
   return {wait_ms, false, false};
