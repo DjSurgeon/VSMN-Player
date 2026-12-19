@@ -15,13 +15,17 @@ namespace iptv::renderer {
 // byte-stream consumer. upgrade: re-add Block or template if a second audio backend or offline sink
 // needs backpressure.
 
+/** @brief Outcome of an AudioRingBuffer::read() call. */
 struct AudioReadResult {
-  size_t elements_read{0};
-  bool had_underrun{false};
+  size_t elements_read{0};   ///< Number of bytes read.
+  bool had_underrun{false};  ///< True if silence padding was needed.
 };
 
+/** @brief Thread-safe, frame-aligned byte ring buffer using non-blocking DropOldest policy. */
 class AudioRingBuffer {
  public:
+  /** @brief Constructs a ring buffer with aligned byte capacity. @throws std::invalid_argument on
+   * zero args. */
   explicit AudioRingBuffer(size_t capacity_bytes, size_t frame_alignment = 1)
       : frame_alignment_(frame_alignment), write_pos_(0), read_pos_(0), size_(0), aborted_(false) {
     if (capacity_bytes == 0) {
@@ -42,8 +46,11 @@ class AudioRingBuffer {
   AudioRingBuffer(AudioRingBuffer&&) = delete;
   AudioRingBuffer& operator=(AudioRingBuffer&&) = delete;
 
+  /** @brief Aborts pending operations and destroys the buffer. */
   ~AudioRingBuffer() { abort(); }
 
+  /** @brief Writes frame-aligned bytes, dropping oldest frames on overflow. @return Bytes written.
+   */
   size_t write(std::span<const uint8_t> data) {
     if (data.empty())
       return 0;
@@ -59,14 +66,12 @@ class AudioRingBuffer {
     const size_t bytes_to_write = std::min(aligned_bytes, buffer_.size());
     const uint8_t* src = data.data() + (aligned_bytes - bytes_to_write);
 
-    // If buffer would overflow, drop oldest frames
     if (size_ + bytes_to_write > buffer_.size()) {
       const size_t overflow = size_ + bytes_to_write - buffer_.size();
       const size_t aligned_overflow = alignUp(overflow, frame_alignment_);
       dropOldest(aligned_overflow);
     }
 
-    // Write data in up to two segments (wrap-around)
     const size_t first_chunk = std::min(bytes_to_write, buffer_.size() - write_pos_);
     std::copy_n(src, first_chunk, buffer_.data() + write_pos_);
 
@@ -80,6 +85,7 @@ class AudioRingBuffer {
     return bytes_to_write;
   }
 
+  /** @brief Reads frame-aligned bytes into dest, zero-filling any underrun tail. */
   AudioReadResult read(std::span<uint8_t> dest) {
     AudioReadResult result;
 
@@ -98,14 +104,12 @@ class AudioRingBuffer {
     const size_t bytes_to_read = std::min(aligned_request, available_bytes);
 
     if (bytes_to_read == 0) {
-      // Underrun - fill with silence
       std::fill(dest.begin(), dest.end(), uint8_t{0});
       result.had_underrun = true;
       result.elements_read = 0;
       return result;
     }
 
-    // Read data in up to two segments (wrap-around)
     const size_t first_chunk = std::min(bytes_to_read, buffer_.size() - read_pos_);
     std::copy_n(buffer_.data() + read_pos_, first_chunk, dest.data());
 
@@ -113,7 +117,6 @@ class AudioRingBuffer {
       std::copy_n(buffer_.data(), bytes_to_read - first_chunk, dest.data() + first_chunk);
     }
 
-    // Fill remaining with silence if underrun
     if (bytes_to_read < dest.size()) {
       std::fill(dest.begin() + bytes_to_read, dest.end(), uint8_t{0});
       result.had_underrun = true;
@@ -126,6 +129,7 @@ class AudioRingBuffer {
     return result;
   }
 
+  /** @brief Resets buffer contents and dropped-byte counter. */
   void clear() noexcept {
     dropped_bytes_.store(0, std::memory_order_relaxed);
     std::lock_guard<std::mutex> lock(mutex_);
@@ -134,35 +138,43 @@ class AudioRingBuffer {
     size_ = 0;
   }
 
+  /** @brief Marks the buffer as aborted so subsequent reads/writes return immediately. */
   void abort() noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     aborted_ = true;
   }
 
+  /** @brief Returns true if abort() has been called. */
   bool isAborted() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return aborted_;
   }
 
+  /** @brief Returns the number of readable bytes currently buffered. */
   size_t size() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return size_;
   }
 
+  /** @brief Returns the total aligned byte capacity of the buffer. */
   size_t capacity() const noexcept { return buffer_.size(); }
 
+  /** @brief Returns true if no bytes are currently buffered. */
   bool empty() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return size_ == 0;
   }
 
+  /** @brief Returns the configured frame alignment in bytes. */
   size_t frameAlignment() const noexcept { return frame_alignment_; }
 
+  /** @brief Returns free writable space in bytes. */
   size_t availableSpace() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return buffer_.size() - size_;
   }
 
+  /** @brief Returns cumulative bytes dropped due to DropOldest overflow. */
   uint64_t droppedBytes() const noexcept { return dropped_bytes_.load(std::memory_order_relaxed); }
 
  private:
