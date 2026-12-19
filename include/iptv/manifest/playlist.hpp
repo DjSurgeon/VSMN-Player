@@ -45,11 +45,11 @@ struct MediaSegmentRef {
  * @brief Quality variant stream within a master playlist (#EXT-X-STREAM-INF).
  */
 struct VariantStreamRef {
-  std::string_view uri{};     ///< URI of the media playlist.
-  std::string_view codecs{};  ///< RFC 6381 identifiers (e.g., "avc1.64002a,mp4a.40.2").
-  uint32_t bandwidth{0};      ///< Bitrate in bits/second.
-  Resolution resolution{};    ///< Video width and height.
-  double frame_rate{0.0};           ///< Frames per second (optional).
+  std::string_view uri{};             ///< URI of the media playlist.
+  std::string_view codecs{};          ///< RFC 6381 identifiers (e.g., "avc1.64002a,mp4a.40.2").
+  uint32_t bandwidth{0};              ///< Bitrate in bits/second.
+  Resolution resolution{};            ///< Video width and height.
+  double frame_rate{0.0};             ///< Frames per second (optional).
   std::string_view audio_group_id{};  ///< AUDIO group-id from #EXT-X-STREAM-INF.
 };
 
@@ -73,7 +73,7 @@ struct Playlist {
   bool has_endlist{false};                  ///< True if finalized with #EXT-X-ENDLIST.
 
   std::vector<MediaSegmentRef> segments{};   ///< Populated if type is MediaVOD or MediaLive.
-  std::vector<VariantStreamRef> variants{};          ///< Populated if type is Master.
+  std::vector<VariantStreamRef> variants{};  ///< Populated if type is Master.
   std::vector<AudioRenditionRef> audio_renditions{};  ///< Populated from #EXT-X-MEDIA:TYPE=AUDIO.
 };
 
