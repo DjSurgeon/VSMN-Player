@@ -30,8 +30,6 @@ using internal::FramePtr;
 using internal::kFrameTimeBase;
 using internal::openCodecContext;
 using internal::PacketPtr;
-// Smallest step a synthesized timestamp advances by, so frames stay ordered in time order even
-// when the codec reports no frame rate to derive a real duration from.
 constexpr int64_t kMinimumFrameStepMs = 1;
 struct FFmpegDecoder::Impl {
   std::string codec_name;
@@ -45,17 +43,12 @@ struct FFmpegDecoder::Impl {
         codec_context(codec_hint.empty() ? nullptr : openCodecContext(codec_hint)),
         frame(allocateFrameBuffer()),
         packet(allocatePacketBuffer()) {}
-  // Feeds one packet to the codec and appends every frame it completes on it.
   void decodePacket(std::span<const uint8_t> compressed_data, std::vector<DecodedFrame>& frames,
                     int64_t pts_us, int64_t dts_us);
 
-  // Signals end of stream, then appends every frame the codec was still holding.
   void drainRemainingFrames(std::vector<DecodedFrame>& frames);
-  // Appends every frame the codec currently has ready, in output order.
   void releaseReadyFrames(std::vector<DecodedFrame>& frames);
-  // Packs the frame the codec just produced, stamped with the next synthesized time.
   [[nodiscard]] DecodedFrame packReadyFrame();
-  // How long a frame stays on screen in milliseconds; 0 when the codec reports no frame rate.
   [[nodiscard]] int64_t frameDurationMs() const noexcept;
 };
 
@@ -83,8 +76,6 @@ int64_t FFmpegDecoder::Impl::frameDurationMs() const noexcept {
   if (rate.num <= 0 || rate.den <= 0) {
     return 0;
   }
-  // The codec reports a rate in frames per second; a duration is the inverse of that rate,
-  // expressed in the time base the decoder was pinned to.
   return av_rescale_q(1, av_inv_q(rate), kFrameTimeBase);
 }
 
@@ -100,9 +91,6 @@ DecodedFrame FFmpegDecoder::Impl::packReadyFrame() {
 }
 
 void FFmpegDecoder::Impl::releaseReadyFrames(std::vector<DecodedFrame>& frames) {
-  // One packet does not yield one frame: a codec may hold several pictures back for reordering
-  // and may release a different number per call, so frames are collected until it says it needs
-  // more input or has nothing left.
   while (true) {
     const int status = avcodec_receive_frame(codec_context.get(), frame.get());
     if (status == 0) {
@@ -129,16 +117,13 @@ void FFmpegDecoder::Impl::decodePacket(std::span<const uint8_t> compressed_data,
                                " byte(s) is larger than the biggest packet FFmpeg can address.");
   }
 
-  // If codec_context is null, attempt automatic codec detection from the bitstream.
   if (!codec_context) {
     std::size_t buf_size = compressed_data.size() + AVPROBE_PADDING_SIZE;
     uint8_t* buffer = static_cast<uint8_t*>(av_malloc(buf_size));
-    // LCOV_EXCL_START: Fails only on OOM.
     if (!buffer) {
       throw DecoderException(DecoderError::AllocationFailed,
                              "Failed to allocate probe buffer for auto-detection.");
     }
-    // LCOV_EXCL_STOP
     std::memcpy(buffer, compressed_data.data(), compressed_data.size());
     std::memset(buffer + compressed_data.size(), 0, AVPROBE_PADDING_SIZE);
 
@@ -154,34 +139,24 @@ void FFmpegDecoder::Impl::decodePacket(std::span<const uint8_t> compressed_data,
                              "Auto-detection failed for raw bitstream.");
     }
 
-    // Try using the detected format as the codec hint.
     try {
       codec_context = openCodecContext(fmt->name);
       codec_name = fmt->name;
     } catch (const DecoderException&) {
-      // LCOV_EXCL_START: Unlikely to fail open if probe succeeded.
       throw DecoderException(DecoderError::CodecNotFound,
                              "Auto-detection failed for raw bitstream.");
-      // LCOV_EXCL_STOP
     }
   }
 
-  // The bytes are copied into a buffer FFmpeg owns rather than pointed at: sending a packet hands
-  // the codec a reference to it, and a reference can outlive this call when the codec is holding
-  // pictures back for reordering. Reading caller memory then would be a use-after-free.
   av_packet_unref(packet.get());
   const int allocated = av_new_packet(packet.get(), static_cast<int>(compressed_data.size()));
-  // LCOV_EXCL_START: Fails only on OOM.
   if (allocated < 0) {
     throw DecoderException(DecoderError::AllocationFailed,
                            "Failed to allocate an FFmpeg packet for " +
                                std::to_string(compressed_data.size()) + " byte(s) of input.");
   }
-  // LCOV_EXCL_STOP
   std::memcpy(packet->data, compressed_data.data(), compressed_data.size());
 
-  // Set presentation and decode timestamps in microseconds, if provided.
-  // This enables correct B-frame reordering and preserves timestamp precision.
   if (pts_us != -1) {
     packet->pts = pts_us;
   }
@@ -275,7 +250,6 @@ CodecInfo FFmpegDecoder::getCodecInfo() const {
   const Impl& impl = requireImpl();
   CodecIdentity identity{impl.codec_name, "", 0, false};
   const AVRational rate = impl.codec_context->framerate;
-  // The codec reports its frame rate from the stream it decoded, so it stays unknown until fed.
   const double fps = (rate.num > 0 && rate.den > 0) ? av_q2d(rate) : 0.0;
   VideoCodecParameters params{
       impl.codec_context->width,
