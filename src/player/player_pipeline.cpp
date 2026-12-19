@@ -1,4 +1,5 @@
 #include "iptv/player/player_pipeline.hpp"
+#include "internal/url_resolver.hpp"
 
 #include <cstdint>
 #include <chrono>
@@ -95,15 +96,18 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   av_log_set_level(AV_LOG_ERROR);
   iptv::network::initialize();
 
+  auto parsed_url = internal::parsePipeHeaders(cfg.url);
   HttpClient http_client;
   NetworkConfig net_cfg{};
   net_cfg.timeout = std::chrono::seconds(15);
   net_cfg.ssl_verify = false;
+  if (!parsed_url.user_agent.empty()) net_cfg.user_agent = parsed_url.user_agent;
+  if (!parsed_url.referer.empty()) net_cfg.referer = parsed_url.referer;
   http_client.setNetworkConfig(net_cfg);
   auto nc = std::make_unique<NetworkComponent>(
       std::make_unique<HttpClient>(std::move(http_client)));
   impl->orchestrator_ = std::make_unique<PlaybackOrchestrator>(std::move(nc));
-  impl->orchestrator_->start(cfg.url);
+  impl->orchestrator_->start(parsed_url.url);
   auto& segment_queue = impl->orchestrator_->getQueue();
 
   // Set up renderers
