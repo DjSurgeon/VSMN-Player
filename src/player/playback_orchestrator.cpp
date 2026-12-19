@@ -34,6 +34,7 @@ void PlaybackOrchestrator::stop() {
   }
   if (worker_thread_.joinable()) {
     worker_thread_.request_stop();
+    segment_queue_.abort();
     worker_thread_.join();
   }
   segment_queue_.clear();
@@ -162,6 +163,11 @@ void PlaybackOrchestrator::processVariantLoop(const std::stop_token& stop_token,
  */
 bool PlaybackOrchestrator::downloadSegments(const std::stop_token& stop_token, PlaybackContext& ctx,
                                             const manifest::Playlist& variant_playlist) {
+  if (!variant_playlist.has_endlist && ctx.next_sequence_index == 0 &&
+      variant_playlist.segments.size() > 3) {
+    ctx.next_sequence_index =
+        variant_playlist.segments[variant_playlist.segments.size() - 3].sequence_index;
+  }
   for (const auto& segment : variant_playlist.segments) {
     if (stop_token.stop_requested()) {
       return false;
@@ -302,6 +308,9 @@ void PlaybackOrchestrator::audioDownloadLoop(std::stop_token stop_token,
     }
     auto bundle = std::get<network::ParsedPlaylistBundle>(std::move(res));
     bool downloaded_any = false;
+    if (!bundle.playlist.has_endlist && next_seq == 0 && bundle.playlist.segments.size() > 3) {
+      next_seq = bundle.playlist.segments[bundle.playlist.segments.size() - 3].sequence_index;
+    }
     for (const auto& seg : bundle.playlist.segments) {
       if (stop_token.stop_requested()) return;
       if (seg.sequence_index < next_seq) continue;
