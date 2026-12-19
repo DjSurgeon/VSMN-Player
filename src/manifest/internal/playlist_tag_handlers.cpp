@@ -93,7 +93,6 @@ std::optional<ParseError> handleMedia(std::string_view line, ParseContext& ctx) 
   return std::nullopt;
 }
 
-// Static dispatch table residing in the read-only data segment.
 constexpr std::array<TagDispatchEntry, 7> k_tag_dispatch_table{{
     {"#EXTINF:", &handleExtInf},
     {"#EXT-X-TARGETDURATION:", &handleTargetDuration},
