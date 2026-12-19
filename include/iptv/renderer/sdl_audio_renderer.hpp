@@ -8,9 +8,8 @@
  * Fully move-only, preventing any accidental audio device duplication.
  */
 #include <chrono>
-#include <memory>
-
 #include <cstdint>
+#include <memory>
 
 #include "iptv/decoder/decoded_frame.hpp"
 #include "iptv/renderer/renderer_types.hpp"
