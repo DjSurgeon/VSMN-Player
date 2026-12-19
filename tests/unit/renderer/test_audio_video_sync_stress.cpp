@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <thread>
 
+#include "iptv/renderer/audio_ring_buffer.hpp"
 #include "iptv/renderer/clock_pacer.hpp"
 #include "iptv/renderer/sdl_audio_renderer.hpp"
-#include "iptv/renderer/audio_ring_buffer.hpp"
 
 using namespace iptv::renderer;
 
@@ -28,8 +28,7 @@ TEST(ClockPacerStressTest, ClockPacerCatchupHoldUnderSevereAudioLag) {
   // - wait at max_wait_ms (100) to let audio catch up
   auto decision = pacer.evaluateAudioMaster(1500, 1000);
 
-  EXPECT_FALSE(decision.drop_frame)
-      << "Video ahead within deadband should not drop frame";
+  EXPECT_FALSE(decision.drop_frame) << "Video ahead within deadband should not drop frame";
   EXPECT_FALSE(decision.discontinuity)
       << "Diff of 500ms should not trigger discontinuity (threshold 1000)";
   EXPECT_EQ(decision.wait_ms, 100)
@@ -49,10 +48,9 @@ TEST(ClockPacerStressTest, ClockPacerFrameDropUnderSevereVideoLag) {
   // Audio is 300ms ahead of video, exceeding the deadband -> drop frame
   auto decision = pacer.evaluateAudioMaster(1000, 1300);
 
-  EXPECT_TRUE(decision.drop_frame)
-      << "Audio 300ms late should trigger frame drop";
-  EXPECT_EQ(decision.wait_ms, 0)
-      << "Frame drop should result in wait_ms=0, got " << decision.wait_ms;
+  EXPECT_TRUE(decision.drop_frame) << "Audio 300ms late should trigger frame drop";
+  EXPECT_EQ(decision.wait_ms, 0) << "Frame drop should result in wait_ms=0, got "
+                                 << decision.wait_ms;
   // Discontinuity may or may not be flagged depending on implementation;
   // the spec only mandates drop_frame and wait_ms
 }
@@ -111,8 +109,7 @@ TEST(ClockPacerStressTest, WallClockExtrapolationContinuity) {
   // should understand that 250ms wall-clock advance => +250ms PTS
 
   // Check that basePts was set correctly
-  EXPECT_EQ(base_pts, 5000)
-      << "Base PTS after anchor should be 5000, got " << base_pts;
+  EXPECT_EQ(base_pts, 5000) << "Base PTS after anchor should be 5000, got " << base_pts;
 }
 
 // ============================================================================
@@ -137,8 +134,7 @@ TEST(AudioRingBufferStressTest, RingBufferBurstAndStarvationStress) {
   // depending on default policy which is DropOldest)
   EXPECT_LE(buffer.size(), kCapacity)
       << "Buffer available should not exceed capacity " << kCapacity;
-  EXPECT_GE(buffer.size(), 0)
-      << "Buffer available should be non-negative";
+  EXPECT_GE(buffer.size(), 0) << "Buffer available should be non-negative";
 
   // Read back and verify availability accuracy
   for (int i = 0; i < kNumWrites; ++i) {
@@ -206,12 +202,9 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   }
 
   // Verify some data was produced
-  EXPECT_GT(total_written.load(), 0u)
-      << "Should have written some data";
-  EXPECT_GT(total_read.load(), 0u)
-      << "Should have read some data";
+  EXPECT_GT(total_written.load(), 0u) << "Should have written some data";
+  EXPECT_GT(total_read.load(), 0u) << "Should have read some data";
 
   // Available should be consistent
-  EXPECT_GE(buffer.size(), 0u)
-      << "Available should be non-negative after all operations";
+  EXPECT_GE(buffer.size(), 0u) << "Available should be non-negative after all operations";
 }
