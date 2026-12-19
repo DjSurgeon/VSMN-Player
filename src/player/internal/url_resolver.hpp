@@ -18,4 +18,12 @@ namespace iptv::player::internal {
  */
 [[nodiscard]] std::string resolveUrl(std::string_view base_url, std::string_view uri);
 
+struct ParsedStreamUrl {
+  std::string url;
+  std::string user_agent;
+  std::string referer;
+};
+
+[[nodiscard]] ParsedStreamUrl parsePipeHeaders(std::string_view raw_url);
+
 }  // namespace iptv::player::internal
