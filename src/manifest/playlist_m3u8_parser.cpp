@@ -62,7 +62,6 @@ void finalizePlaylist(Playlist& playlist) {
   if (!playlist.variants.empty()) {
     playlist.type = PlaylistType::Master;
 
-    // Sort variants ascending by bandwidth (Fast Start strategy standard)
     std::sort(playlist.variants.begin(), playlist.variants.end(),
               [](const auto& left, const auto& right) { return left.bandwidth < right.bandwidth; });
   } else if (!playlist.has_endlist) {
