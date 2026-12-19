@@ -1,11 +1,11 @@
 #include "iptv/player/playback_orchestrator.hpp"
-#include "iptv/network/http_client.hpp"
 
 #include <stop_token>
 #include <string>
 #include <utility>
 
 #include "internal/url_resolver.hpp"
+#include "iptv/network/http_client.hpp"
 
 namespace iptv::player {
 
@@ -72,7 +72,8 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
       bool has_default = false;
       std::string_view chosen_uri{};
       for (const auto& r : master_opt->playlist.audio_renditions) {
-        if (r.group_id != initial_variant.audio_group_id) continue;
+        if (r.group_id != initial_variant.audio_group_id)
+          continue;
         if (r.is_default) {
           has_default = true;
           chosen_uri = r.uri;  // empty URI means default audio is muxed in video TS
@@ -316,18 +317,22 @@ void PlaybackOrchestrator::audioDownloadLoop(std::stop_token stop_token,
       next_seq = bundle.playlist.segments[bundle.playlist.segments.size() - 3].sequence_index;
     }
     for (const auto& seg : bundle.playlist.segments) {
-      if (stop_token.stop_requested()) return;
-      if (seg.sequence_index < next_seq) continue;
+      if (stop_token.stop_requested())
+        return;
+      if (seg.sequence_index < next_seq)
+        continue;
       std::string seg_url = internal::resolveUrl(audio_playlist_url, seg.uri);
       auto seg_res = audio_net->downloadSegment(seg_url, stop_token);
-      if (stop_token.stop_requested()) return;
+      if (stop_token.stop_requested())
+        return;
       if (std::holds_alternative<network::MediaSegmentBundle>(seg_res)) {
         audio_segment_queue_.push(std::get<network::MediaSegmentBundle>(std::move(seg_res)));
         next_seq = seg.sequence_index + 1;
         downloaded_any = true;
       }
     }
-    if (bundle.playlist.has_endlist) break;
+    if (bundle.playlist.has_endlist)
+      break;
     int sleep_ms = downloaded_any ? 500 : 1000;
     for (int i = 0; i < sleep_ms / 50 && !stop_token.stop_requested(); ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
