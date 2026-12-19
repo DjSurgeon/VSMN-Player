@@ -20,7 +20,6 @@ extern "C" {
 
 namespace {
 
-// ─── RAII wrappers ──────────────────────────────────────────────────────────
 
 struct FormatContextDeleter {
   void operator()(AVFormatContext* ctx) const noexcept { avformat_free_context(ctx); }
@@ -66,7 +65,6 @@ int readFromBuffer(void* opaque, uint8_t* buf, int buf_size) {
   return static_cast<int>(to_read);
 }
 
-// ─── MPEG-TS demuxer ───────────────────────────────────────────────────────
 
 }  // anonymous namespace
 
@@ -81,8 +79,6 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     return result;
   }
 
-  // Skip one or more consecutive ID3v2 headers (HLS Packed Audio RFC 8216 §3.4)
-  // and extract com.apple.streaming.transportStreamTimestamp (90kHz 8-byte BE PTS) if present.
   int64_t id3_pts_offset_us = 0;
   while (ts_data.size() >= 10 && ts_data[0] == 'I' && ts_data[1] == 'D' && ts_data[2] == '3') {
     const size_t id3_size = 10u + (static_cast<size_t>(ts_data[6] & 0x7Fu) << 21u) +
@@ -111,7 +107,6 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     input_fmt = av_find_input_format("aac");
   }
 
-  // Set up AVIO and AVFormatContext
   DemuxState demux_state{ts_data.data(), ts_data.size(), 0};
 
   int buf_size = 32768;
@@ -148,7 +143,6 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     throw std::runtime_error("Failed to find stream info");
   }
 
-  // Scan streams: set video/audio indices and codec names
   for (unsigned int i = 0; i < fmt_ctx->nb_streams; ++i) {
     AVStream* stream = fmt_ctx->streams[i];
     if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && result.video_stream_index == -1) {
@@ -178,7 +172,6 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     }
   }
 
-  // Read frames via av_read_frame, convert PTS/DTS to microseconds {1, 1000000}
   PacketPtr pkt(av_packet_alloc());
   if (!pkt) {
     throw std::runtime_error("Failed to allocate packet");
@@ -189,7 +182,6 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
     dp.stream_index = pkt->stream_index;
     dp.data.assign(pkt->data, pkt->data + pkt->size);
 
-    // Convert PTS and DTS from stream time_base to microseconds
     AVRational stream_time_base = fmt_ctx->streams[pkt->stream_index]->time_base;
     if (pkt->pts != AV_NOPTS_VALUE) {
       dp.pts = av_rescale_q(pkt->pts, stream_time_base, {1, 1000000}) + id3_pts_offset_us;
