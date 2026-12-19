@@ -7,11 +7,10 @@
 #include <thread>
 
 #include "httplib.h"
-
 #include "iptv/network/http_client.hpp"
 #include "iptv/network/http_init.hpp"
-#include "iptv/player/playback_orchestrator.hpp"
 #include "iptv/network/network_component.hpp"
+#include "iptv/player/playback_orchestrator.hpp"
 
 using namespace std::chrono_literals;
 
@@ -45,13 +44,20 @@ class HlsLiveMockServer : public ::testing::Test {
           "#EXTM3U\r\n"
           "#EXT-X-VERSION:3\r\n"
           "#EXT-X-TARGETDURATION:2\r\n"
-          "#EXT-X-MEDIA-SEQUENCE:" + std::to_string(seq) + "\r\n"
+          "#EXT-X-MEDIA-SEQUENCE:" +
+          std::to_string(seq) +
+          "\r\n"
           "#EXTINF:2.0,\r\n"
-          "segment_" + std::to_string(seq) + ".ts\r\n"
+          "segment_" +
+          std::to_string(seq) +
+          ".ts\r\n"
           "#EXTINF:2.0,\r\n"
-          "segment_" + std::to_string(seq + 1) + ".ts\r\n"
+          "segment_" +
+          std::to_string(seq + 1) +
+          ".ts\r\n"
           "#EXTINF:2.0,\r\n"
-          "segment_" + std::to_string(seq + 2) + ".ts\r\n";
+          "segment_" +
+          std::to_string(seq + 2) + ".ts\r\n";
       res.set_content(playlist, "application/x-mpegurl");
       // Increment sequence after serving
       sequence.store(seq + 1, std::memory_order_relaxed);
@@ -140,7 +146,7 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorLivePlaybackConsumesStream) {
 
   // Call orchestrator.stop() - verify clean shutdown
   orchestrator.stop();
-  
+
   // Verify stop didn't hang (basic smoke test)
   // The orchestrator should have attempted to download segments;
   // we just verify cooperative cancellation works.
@@ -165,8 +171,8 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorCancellationLatencyUnder150ms) {
   auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 
   // Assert stop() joins and returns in <= 150ms
-  EXPECT_LE(elapsed_ms, 150)
-      << "orchestrator.stop() should return in <= 150ms, but took " << elapsed_ms << "ms";
+  EXPECT_LE(elapsed_ms, 150) << "orchestrator.stop() should return in <= 150ms, but took "
+                             << elapsed_ms << "ms";
 }
 
 // ============================================================================
@@ -188,8 +194,8 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorHandlesHttp403WithoutHanging) {
   auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 
   // Assert clean shutdown without infinite retry hang or unhandled exception
-  EXPECT_LE(elapsed_ms, 500)
-      << "orchestrator.stop() on 403 should return within 500ms, but took " << elapsed_ms << "ms";
+  EXPECT_LE(elapsed_ms, 500) << "orchestrator.stop() on 403 should return within 500ms, but took "
+                             << elapsed_ms << "ms";
 }
 TEST_F(HlsLiveMockServer, PlaybackOrchestratorSkipsSeparateAudioWhenDefaultIsMuxed) {
   httplib::Server svr;
@@ -199,7 +205,8 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorSkipsSeparateAudioWhenDefaultIsMux
     res.set_content(
         "#EXTM3U\n"
         "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",DEFAULT=YES\n"
-        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",DEFAULT=NO,URI=\"alt_audio.m3u8\"\n"
+        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",DEFAULT=NO,URI=\"alt_audio."
+        "m3u8\"\n"
         "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,AUDIO=\"audios\"\n"
         "video.m3u8\n",
         "application/vnd.apple.mpegurl");
