@@ -190,7 +190,20 @@ void SdlAudioRenderer::render(decoder::DecodedFrame frame) {
   if (impl_->ring_buffer->isAborted()) {
     return;
   }
+  const uint64_t dropped_before = impl_->ring_buffer->droppedBytes();
   impl_->ring_buffer->write(std::span<const uint8_t>{frame.data});
+  const uint64_t dropped_delta = impl_->ring_buffer->droppedBytes() - dropped_before;
+  if (dropped_delta > 0) {
+    const int freq = impl_->obtained_spec.freq > 0 ? impl_->obtained_spec.freq : 48000;
+    const size_t bpf = impl_->ring_buffer->frameAlignment();
+    if (bpf > 0) {
+      const int64_t dropped_ms =
+          static_cast<int64_t>((dropped_delta / bpf) * 1000ULL / static_cast<uint64_t>(freq));
+      if (dropped_ms > 0 && impl_->base_pts_ms.load(std::memory_order_relaxed) >= 0) {
+        impl_->base_pts_ms.fetch_add(dropped_ms, std::memory_order_acq_rel);
+      }
+    }
+  }
   impl_->frames_rendered.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -229,6 +242,9 @@ AudioRendererStats SdlAudioRenderer::getAudioStats() const {
   AudioRendererStats s{};
   s.samples_played = impl_->samples_played.load(std::memory_order_relaxed);
   s.buffer_underruns = impl_->buffer_underruns.load(std::memory_order_relaxed);
+  if (impl_->ring_buffer) {
+    s.dropped_bytes = impl_->ring_buffer->droppedBytes();
+  }
   return s;
 }
 
