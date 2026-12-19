@@ -198,10 +198,10 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorHandlesHttp403WithoutHanging) {
                              << elapsed_ms << "ms";
 }
 TEST_F(HlsLiveMockServer, PlaybackOrchestratorSkipsSeparateAudioWhenDefaultIsMuxed) {
-  httplib::Server svr;
+  httplib::Server local_svr;
   std::atomic<int> alt_audio_hits{0};
 
-  svr.Get("/master.m3u8", [](const httplib::Request&, httplib::Response& res) {
+  local_svr.Get("/master.m3u8", [](const httplib::Request&, httplib::Response& res) {
     res.set_content(
         "#EXTM3U\n"
         "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",DEFAULT=YES\n"
@@ -211,33 +211,87 @@ TEST_F(HlsLiveMockServer, PlaybackOrchestratorSkipsSeparateAudioWhenDefaultIsMux
         "video.m3u8\n",
         "application/vnd.apple.mpegurl");
   });
-  svr.Get("/video.m3u8", [](const httplib::Request&, httplib::Response& res) {
+  local_svr.Get("/video.m3u8", [](const httplib::Request&, httplib::Response& res) {
     res.set_content(
         "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n"
         "#EXTINF:2.0,\nseg1.ts\n#EXT-X-ENDLIST\n",
         "application/vnd.apple.mpegurl");
   });
-  svr.Get("/seg1.ts", [](const httplib::Request&, httplib::Response& res) {
+  local_svr.Get("/seg1.ts", [](const httplib::Request&, httplib::Response& res) {
     res.set_content(std::string(188, '\x47'), "video/mp2t");
   });
-  svr.Get("/alt_audio.m3u8", [&](const httplib::Request&, httplib::Response& res) {
+  local_svr.Get("/alt_audio.m3u8", [&](const httplib::Request&, httplib::Response& res) {
     alt_audio_hits.fetch_add(1, std::memory_order_relaxed);
     res.set_content("#EXTM3U\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl");
   });
 
-  int port = svr.bind_to_any_port("127.0.0.1");
-  ASSERT_GT(port, 0);
-  std::jthread t([&]() { svr.listen_after_bind(); });
+  int local_port = local_svr.bind_to_any_port("127.0.0.1");
+  ASSERT_GT(local_port, 0);
+  std::jthread t([&]() { local_svr.listen_after_bind(); });
 
   auto nc = std::make_unique<iptv::network::NetworkComponent>(
       std::make_unique<iptv::network::HttpClient>());
   iptv::player::PlaybackOrchestrator orch(std::move(nc));
-  orch.start("http://127.0.0.1:" + std::to_string(port) + "/master.m3u8");
+  orch.start("http://127.0.0.1:" + std::to_string(local_port) + "/master.m3u8");
   std::this_thread::sleep_for(std::chrono::milliseconds(250));
   orch.stop();
-  svr.stop();
+  local_svr.stop();
   t.join();
 
   EXPECT_EQ(alt_audio_hits.load(), 0);
   EXPECT_TRUE(orch.getAudioQueue().empty());
+}
+
+TEST_F(HlsLiveMockServer, PlaybackOrchestratorDownloadsSeparateAudioRenditionInParallel) {
+  httplib::Server local_svr;
+  std::atomic<int> audio_hits{0};
+
+  local_svr.Get("/master.m3u8", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(
+        "#EXTM3U\n"
+        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"program_audio\",NAME=\"Italiano\",DEFAULT=YES,"
+        "AUTOSELECT=YES,URI=\"audio.m3u8\"\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,AUDIO=\"program_audio\"\n"
+        "video.m3u8\n",
+        "application/vnd.apple.mpegurl");
+  });
+  local_svr.Get("/video.m3u8", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n"
+        "#EXTINF:2.0,\nseg1.ts\n#EXT-X-ENDLIST\n",
+        "application/vnd.apple.mpegurl");
+  });
+  local_svr.Get("/seg1.ts", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(std::string(188, '\x47'), "video/mp2t");
+  });
+  local_svr.Get("/audio.m3u8", [](const httplib::Request&, httplib::Response& res) {
+    res.set_content(
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n"
+        "#EXTINF:2.0,\naudio_seg1.aac\n#EXT-X-ENDLIST\n",
+        "application/vnd.apple.mpegurl");
+  });
+  local_svr.Get("/audio_seg1.aac", [&](const httplib::Request&, httplib::Response& res) {
+    audio_hits.fetch_add(1, std::memory_order_relaxed);
+    res.set_content(std::string(64, '\xFF'), "audio/aac");
+  });
+
+  int local_port = local_svr.bind_to_any_port("127.0.0.1");
+  ASSERT_GT(local_port, 0);
+  std::jthread t([&]() { local_svr.listen_after_bind(); });
+
+  auto nc = std::make_unique<iptv::network::NetworkComponent>(
+      std::make_unique<iptv::network::HttpClient>());
+  iptv::player::PlaybackOrchestrator orch(std::move(nc));
+  orch.start("http://127.0.0.1:" + std::to_string(local_port) + "/master.m3u8");
+
+  for (int i = 0; i < 40 && orch.getAudioQueue().empty(); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  const bool got_audio = !orch.getAudioQueue().empty();
+  orch.stop();
+  local_svr.stop();
+  t.join();
+
+  EXPECT_GT(audio_hits.load(), 0);
+  EXPECT_TRUE(got_audio);
 }
