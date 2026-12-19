@@ -11,19 +11,15 @@ const manifest::VariantStreamRef& AbrManager::selectVariant(
     throw std::invalid_argument("AbrManager: Variant list cannot be empty.");
   }
 
-  // 1. Initialization (First segment)
   if (smoothed_throughput_ == 0.0) {
     initializeFirstSegment(variants, measured_throughput_mbps);
     return variants[current_variant_index_];
   }
 
-  // 2. EWMA Update
   updateSmoothedThroughput(measured_throughput_mbps);
 
-  // 3. Mathematically calculate the ideal variant (with 80% safety margin)
   std::size_t ideal_index = calculateIdealVariantIndex(variants);
 
-  // 4. Hysteresis Logic
   applyHysteresis(ideal_index);
 
   return variants[current_variant_index_];
@@ -68,18 +64,15 @@ std::size_t AbrManager::calculateIdealVariantIndex(
  */
 void AbrManager::applyHysteresis(std::size_t ideal_index) noexcept {
   if (ideal_index < current_variant_index_) {
-    // Aggressive downgrade: If throughput is insufficient, downgrade immediately.
     current_variant_index_ = ideal_index;
     consecutive_upgrades_ = 0;
   } else if (ideal_index > current_variant_index_) {
-    // Conservative upgrade: Requires 3 consecutive favorable measurements.
     consecutive_upgrades_++;
     if (consecutive_upgrades_ >= 3) {
       current_variant_index_ = ideal_index;
       consecutive_upgrades_ = 0;
     }
   } else {
-    // Maintain current quality
     consecutive_upgrades_ = 0;
   }
 }
