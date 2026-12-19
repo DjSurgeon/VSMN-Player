@@ -174,12 +174,10 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   glfwMakeContextCurrent(impl_->window);
   checkOpenGLError("pre-render");
 
-  // Clear full window buffer to black for letterbox/pillarbox bars
   glViewport(0, 0, impl_->width, impl_->height);
   glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT);
 
-  // Calculate letterbox/pillarbox viewport for video aspect ratio
   const auto vp =
       calculateLetterboxViewport(impl_->width, impl_->height, frame.width, frame.height);
   glViewport(vp.x, vp.y, vp.width, vp.height);
