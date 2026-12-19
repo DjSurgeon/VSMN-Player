@@ -102,7 +102,6 @@ HttpResponse HttpClient::download(const std::string& url, std::chrono::milliseco
       return response;
     }
 
-    // Do not retry if the operation was aborted by the user
     const bool aborted =
         res == CURLE_ABORTED_BY_CALLBACK || ctx.aborted_by_user || stop_token.stop_requested();
     const bool transient = internal::isTransientError(res, response.getStatusCode());
@@ -139,11 +138,9 @@ void HttpClient::setNetworkConfig(const NetworkConfig& config) {
   curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, config.ssl_verify ? 1L : 0L);
   curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, config.ssl_verify ? 2L : 0L);
 
-  // Connection timeout vs general timeout anti-stall
   curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT_MS,
                    static_cast<long>(config.connect_timeout.count()));
 
-  // Anti-stall safeguards: abort if < 10KB/s for 3s
   curl_easy_setopt(handle, CURLOPT_LOW_SPEED_LIMIT, 10240L);
   curl_easy_setopt(handle, CURLOPT_LOW_SPEED_TIME, 3L);
 }
