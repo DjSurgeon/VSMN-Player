@@ -43,7 +43,8 @@ CHANNELS = [
     {"category": "VOD", "name": "Mux Test 1080p", "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"}
 ]
 
-PLAYER_BIN = "./run_player.sh"
+import argparse
+PLAYER_BIN = "/workspace/build/src/iptv_player" if os.path.exists("/workspace/build/src/iptv_player") else "./run_player.sh"
 DURATION_SEC = 5
 HARD_TIMEOUT = 10
 os.environ["LD_LIBRARY_PATH"] = os.path.abspath("build/lib") + ":" + os.environ.get("LD_LIBRARY_PATH", "")
@@ -83,7 +84,7 @@ def parse_playback_records(output):
     records = []
     # Match every [playback] line with frames, fps, queue, sync_err, underruns
     playback_matches = re.findall(
-        r'\[playback\] Frames:\s*(\d+)\s*\|\s*FPS:\s*([\d.]+)\s*\|\s*Queue:\s*\d+\s*\|\s*SyncErr:\s*(-?\d+)ms\s*\|\s*Underruns:\s*(\d+)',
+        r'\[playback\] Frames:\s*(\d+)\s*\|\s*FPS:\s*([\d.]+)\s*\|\s*(?:Queue:\s*\d+\s*\|\s*)?SyncErr:\s*(-?\d+)ms\s*\|\s*Underruns:\s*(\d+)(?:\s*\|\s*DropB:\s*(\d+))?',
         output
     )
     for m in playback_matches:
@@ -326,4 +327,10 @@ def run_benchmark():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="VSMN-Player A/V Lip-Sync & Soak Benchmark")
+    parser.add_argument("--duration", type=int, default=DURATION_SEC, help="Seconds per channel")
+    parser.add_argument("--limit", type=int, default=len(CHANNELS), help="Max channels to test")
+    args = parser.parse_args()
+    DURATION_SEC = args.duration
+    CHANNELS[:] = CHANNELS[:args.limit]
     run_benchmark()
