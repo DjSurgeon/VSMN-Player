@@ -151,7 +151,6 @@ std::vector<DecodedFrame> FFmpegAudioDecoder::decode(std::span<const uint8_t> co
                                                      int64_t pts_us, int64_t dts_us) {
   auto& impl = requireMutableImpl();
 
-  // Set up packet
   impl.packet->data = const_cast<uint8_t*>(compressed_data.data());
   impl.packet->size = static_cast<int>(compressed_data.size());
 
@@ -176,7 +175,6 @@ std::vector<DecodedFrame> FFmpegAudioDecoder::flush() {
   avcodec_send_packet(impl.codec_ctx.get(), nullptr);
   auto frames = impl.drainFrames();
 
-  // Drain swresample
   if (impl.swr_ctx) {
     int out_samples = swr_get_out_samples(impl.swr_ctx.get(), 0);
     if (out_samples > 0) {
