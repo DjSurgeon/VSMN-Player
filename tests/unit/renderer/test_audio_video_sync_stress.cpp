@@ -168,7 +168,7 @@ TEST(AudioRingBufferStressTest, RingBufferConcurrentWritesAndReads) {
   // 3 writer threads
   std::vector<std::thread> writers;
   for (int t = 0; t < 3; ++t) {
-    writers.emplace_back([&]() {
+    writers.emplace_back([&, t]() {
       for (int i = 0; i < kNumOperations; ++i) {
         std::vector<uint8_t> data(kWriteSize, static_cast<uint8_t>(t * 100 + i));
         total_written += buffer.write(std::span<const uint8_t>{data});
