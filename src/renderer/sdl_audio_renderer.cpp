@@ -67,7 +67,6 @@ void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int le
     impl->buffer_underruns.fetch_add(1, std::memory_order_relaxed);
   }
 
-  // Update last callback PTS and steady clock for wall-clock extrapolation
   int64_t base_pts = impl->base_pts_ms.load(std::memory_order_acquire);
   if (base_pts >= 0) {
     int freq = impl->obtained_spec.freq > 0 ? impl->obtained_spec.freq : 48000;
@@ -129,7 +128,6 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   requested_channels = channels;
 
   const size_t bytes_per_frame = static_cast<size_t>(channels > 0 ? channels : 2) * sizeof(int16_t);
-  // Buffer capacity: ~8 seconds at 48kHz (approx 1,536,000 bytes for stereo S16)
   const size_t buffer_capacity_bytes =
       static_cast<size_t>(sample_rate > 0 ? sample_rate : 48000) * 8 * bytes_per_frame;
   ring_buffer = std::make_unique<AudioRingBuffer>(buffer_capacity_bytes, bytes_per_frame);
@@ -265,7 +263,6 @@ int64_t SdlAudioRenderer::getCurrentAudioPtsMs() const noexcept {
                      std::chrono::steady_clock::now().time_since_epoch())
                      .count();
   int64_t elapsed_ms = (now > t0) ? static_cast<int64_t>((now - t0) / 1000000) : 0;
-  // Clamp elapsed_ms to callback period (e.g. max 100ms) to avoid runaway if callback stalls
   elapsed_ms = std::min<int64_t>(elapsed_ms, 100);
   int freq = impl_->obtained_spec.freq > 0 ? impl_->obtained_spec.freq : 48000;
   int64_t dma_delay_ms = (2048 * 1000) / freq;
