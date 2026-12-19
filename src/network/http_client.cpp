@@ -6,12 +6,12 @@
 #include <random>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
 #include "internal/http_client_impl.hpp"
 #include "internal/transfer_callbacks.hpp"
-#include <string_view>
 
 namespace iptv::network {
 
@@ -122,7 +122,8 @@ void HttpClient::setNetworkConfig(const NetworkConfig& config) {
     std::string clean;
     clean.reserve(val.size());
     for (char c : val) {
-      if (c != '\r' && c != '\n') clean.push_back(c);
+      if (c != '\r' && c != '\n')
+        clean.push_back(c);
     }
     return clean;
   };
