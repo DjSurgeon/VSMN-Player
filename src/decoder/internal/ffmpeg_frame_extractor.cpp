@@ -20,14 +20,10 @@ namespace iptv::decoder::internal {
 
 namespace {
 
-// 8-bit 4:2:0 YUV is three planes: full resolution luma, then two half resolution chroma planes.
 constexpr std::size_t kYuvPlaneCount = 3;
 
-// Chroma is half the picture in each dimension.
 constexpr std::size_t kChromaRatio = 2;
 
-// One plane to read out of a frame: where its rows start, how far apart they are, and how much of
-// each row is picture. Grouped because a stride says nothing without the width it belongs to.
 struct PlaneCopy {
   const uint8_t* source;    ///< First visible row of the plane.
   int linesize;             ///< FFmpeg's stride between two rows, in bytes.
@@ -48,8 +44,6 @@ struct PlaneCopy {
  */
 void copyPlane(const PlaneCopy& copy, uint8_t* destination) {
   for (std::size_t index = 0; index < copy.rows; ++index) {
-    // A row is addressed through the signed stride, so a picture stored bottom-up, where the rows
-    // march down in memory instead of up, still comes out in display order.
     const std::ptrdiff_t offset = static_cast<std::ptrdiff_t>(index) * copy.linesize;
     std::memcpy(destination + (index * copy.width_bytes), copy.source + offset, copy.width_bytes);
   }
@@ -81,8 +75,6 @@ void requireReadablePlanes(const std::array<PlaneCopy, kYuvPlaneCount>& planes) 
  */
 void requireYuv420p(const AVFrame& frame) {
   const auto format = static_cast<AVPixelFormat>(frame.format);
-  // Full and limited range 4:2:0 share one layout and differ only in how the samples are meant to
-  // be interpreted, which no field of DecodedFrame records. Both are packed as YUV420P.
   if (format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P) {
     return;
   }
@@ -108,7 +100,6 @@ DecodedFrame extractDecodedFrame(const AVFrame& frame, int64_t pts, int64_t dura
 
   const auto picture_width = static_cast<std::size_t>(width);
   const auto picture_height = static_cast<std::size_t>(height);
-  // An odd picture rounds its chroma up, because 4:2:0 shares one chroma sample per 2x2 block.
   const std::size_t chroma_width = (picture_width + 1) / kChromaRatio;
   const std::size_t chroma_height = (picture_height + 1) / kChromaRatio;
 
