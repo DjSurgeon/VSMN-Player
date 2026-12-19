@@ -19,6 +19,11 @@ struct NetworkConfig {
   std::string user_agent{"VSMN-Player/0.1 (Compatible; VLC/3.0.18)"};
 
   /**
+   * @brief Optional HTTP Referer header sent in requests (empty = omitted).
+   */
+  std::string referer{};
+
+  /**
    * @brief Whether to perform strict TLS/SSL peer and host verification.
    */
   bool ssl_verify{true};
