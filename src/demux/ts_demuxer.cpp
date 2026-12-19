@@ -159,12 +159,21 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
           result.video_codec = name;
         }
       }
-    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && result.audio_stream_index == -1) {
-      result.audio_stream_index = static_cast<int>(i);
-      if (stream->codecpar->codec_id != AV_CODEC_ID_NONE) {
-        const char* name = avcodec_get_name(stream->codecpar->codec_id);
-        if (name && std::strcmp(name, "none") != 0) {
-          result.audio_codec = name;
+    } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+      const bool is_impaired =
+          (stream->disposition &
+           (AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_HEARING_IMPAIRED)) != 0;
+      const bool current_is_impaired =
+          result.audio_stream_index >= 0 &&
+          (fmt_ctx->streams[result.audio_stream_index]->disposition &
+           (AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_HEARING_IMPAIRED)) != 0;
+      if (result.audio_stream_index == -1 || (current_is_impaired && !is_impaired)) {
+        result.audio_stream_index = static_cast<int>(i);
+        if (stream->codecpar->codec_id != AV_CODEC_ID_NONE) {
+          const char* name = avcodec_get_name(stream->codecpar->codec_id);
+          if (name && std::strcmp(name, "none") != 0) {
+            result.audio_codec = name;
+          }
         }
       }
     }
