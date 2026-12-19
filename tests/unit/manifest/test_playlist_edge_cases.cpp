@@ -215,3 +215,21 @@ TEST(PlaylistEdgeCasesTest, ParsesExtXMediaAudioRenditionsAndGroupId) {
   EXPECT_EQ(playlist.audio_renditions[0].language, "ita");
   EXPECT_TRUE(playlist.audio_renditions[0].is_default);
 }
+
+TEST(PlaylistEdgeCasesTest, ParsesDefaultMuxedAudioRenditionWithoutUri) {
+  const std::string manifest =
+      "#EXTM3U\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Castellano\",LANGUAGE=\"spa\",DEFAULT=YES,AUTOSELECT=YES\n"
+      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audios\",NAME=\"Original\",LANGUAGE=\"qaa\",DEFAULT=NO,URI=\"orig.m3u8\"\n"
+      "#EXT-X-STREAM-INF:BANDWIDTH=3012608,RESOLUTION=1280x720,AUDIO=\"audios\"\n"
+      "la1_720.m3u8\n";
+
+  auto result = iptv::manifest::M3u8Parser::parse({manifest});
+  ASSERT_TRUE(result.hasValue());
+  const auto& playlist = result.value();
+  ASSERT_EQ(playlist.audio_renditions.size(), 2u);
+  EXPECT_TRUE(playlist.audio_renditions[0].is_default);
+  EXPECT_TRUE(playlist.audio_renditions[0].uri.empty());
+  EXPECT_FALSE(playlist.audio_renditions[1].is_default);
+  EXPECT_EQ(playlist.audio_renditions[1].uri, "orig.m3u8");
+}
