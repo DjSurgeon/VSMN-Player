@@ -11,6 +11,7 @@
 
 #include "internal/http_client_impl.hpp"
 #include "internal/transfer_callbacks.hpp"
+#include <string_view>
 
 namespace iptv::network {
 
@@ -117,7 +118,22 @@ HttpResponse HttpClient::download(const std::string& url, std::chrono::milliseco
 
 void HttpClient::setNetworkConfig(const NetworkConfig& config) {
   CURL* handle = pimpl_->get();
-  curl_easy_setopt(handle, CURLOPT_USERAGENT, config.user_agent.c_str());
+  auto sanitizeHeader = [](std::string_view val) {
+    std::string clean;
+    clean.reserve(val.size());
+    for (char c : val) {
+      if (c != '\r' && c != '\n') clean.push_back(c);
+    }
+    return clean;
+  };
+  const std::string safe_ua = sanitizeHeader(config.user_agent);
+  curl_easy_setopt(handle, CURLOPT_USERAGENT, safe_ua.c_str());
+  if (!config.referer.empty()) {
+    const std::string safe_ref = sanitizeHeader(config.referer);
+    curl_easy_setopt(handle, CURLOPT_REFERER, safe_ref.c_str());
+  } else {
+    curl_easy_setopt(handle, CURLOPT_REFERER, nullptr);
+  }
   curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, config.follow_redirects ? 1L : 0L);
   curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, config.ssl_verify ? 1L : 0L);
   curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, config.ssl_verify ? 2L : 0L);
