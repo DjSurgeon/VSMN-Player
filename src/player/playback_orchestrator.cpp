@@ -69,16 +69,20 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
                         .current_throughput = 0.0};
 
     if (!initial_variant.audio_group_id.empty()) {
+      bool has_default = false;
       std::string_view chosen_uri{};
       for (const auto& r : master_opt->playlist.audio_renditions) {
-        if (r.group_id == initial_variant.audio_group_id && !r.uri.empty()) {
-          if (chosen_uri.empty() || r.is_default) {
-            chosen_uri = r.uri;
-            if (r.is_default) break;
-          }
+        if (r.group_id != initial_variant.audio_group_id) continue;
+        if (r.is_default) {
+          has_default = true;
+          chosen_uri = r.uri;  // empty URI means default audio is muxed in video TS
+          break;
+        }
+        if (chosen_uri.empty() && !r.uri.empty()) {
+          chosen_uri = r.uri;
         }
       }
-      if (!chosen_uri.empty()) {
+      if (!chosen_uri.empty() && (!has_default || !chosen_uri.empty())) {
         std::string audio_url = internal::resolveUrl(master_url, chosen_uri);
         audio_worker_thread_ = std::jthread([this, url = std::move(audio_url)](std::stop_token st) {
           audioDownloadLoop(std::move(st), url);
