@@ -13,10 +13,10 @@ extern "C" {
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 #include "iptv/demux/ts_demuxer.hpp"
-#include <string_view>
 
 namespace {
 
@@ -160,9 +160,8 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
         }
       }
     } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
-      const bool is_impaired =
-          (stream->disposition &
-           (AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_HEARING_IMPAIRED)) != 0;
+      const bool is_impaired = (stream->disposition & (AV_DISPOSITION_VISUAL_IMPAIRED |
+                                                       AV_DISPOSITION_HEARING_IMPAIRED)) != 0;
       const bool current_is_impaired =
           result.audio_stream_index >= 0 &&
           (fmt_ctx->streams[result.audio_stream_index]->disposition &
@@ -212,7 +211,7 @@ DemuxResult TsDemuxer::demuxExtended(std::span<const uint8_t> ts_data) {
 
 
 std::vector<DemuxedPacket> TsDemuxer::demux(std::span<const uint8_t> ts_data,
-                                              int* video_stream_index, int* audio_stream_index) {
+                                            int* video_stream_index, int* audio_stream_index) {
   av_log_set_level(AV_LOG_ERROR);
   if (video_stream_index)
     *video_stream_index = -1;
