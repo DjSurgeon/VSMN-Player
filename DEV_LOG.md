@@ -46,3 +46,28 @@
 - **Sanitizers**: 0 ASan leaks, 0 TSan data races.
 - **Static Analysis**: 0 compiler warnings, 0 code duplicates (`dupes.sh`).
 - **Release Reference**: Tagged for `v1.0-week3`.
+
+## Hito 4: Hardening, RSS Backpressure, HLS Demuxed Audio & Pipe Headers (Week 4)
+
+### Scope & Subsystems Completed
+- **Codebase Simplification (`ponytail-audit`)**:
+  - Removed ~1,400+ LOC of dead/YAGNI code (`AVSyncController`, `RenderFrame`, 4 single-implementation interfaces, redundant shell runners) and unused `glm/1.0.1` dependency.
+  - Simplified `AudioRingBuffer` to a concrete `uint8_t` non-blocking `DropOldest` ring buffer (201 LOC) with explicit `ponytail:` ceiling/upgrade trigger.
+  - Zero compiler warnings across `iptv_core`, `iptv_player`, `unit_tests`, and `integration_tests`.
+- **Phase 1 — RSS Backpressure & Crash Hardening**:
+  - Added optional bounded capacity and `abort()` to `ConcurrentQueue<T>`.
+  - Bounded `PlayerPipeline` queues (`video_buffer_{20}`, `video_packet_queue_{128}`) and guarded `demuxExtended()` against corrupt segments.
+  - Reduced Peak RSS by **41%–64%** across live 1080p streams: TV3 `832.3 MB -> 296.8 MB` (-64.3%), RTVE La 1 `611.2 MB -> 264.7 MB` (-56.7%).
+  - Added deterministic headless `PlayerPipeline` RSS & anti-deadlock integration test (`test_pipeline_rss.cpp`).
+- **Phase 2 — HLS Demuxed Audio (`#EXT-X-MEDIA:TYPE=AUDIO`) & RFC 8216 Packed Audio**:
+  - Added zero-copy `AudioRenditionRef` (`std::string_view`) and `#EXT-X-MEDIA:TYPE=AUDIO` / `AUDIO=` parsing.
+  - Added parallel audio rendition download in `PlaybackOrchestrator` with dedicated `HttpClient` and `audio_demux_thread_` in `PlayerPipeline`.
+  - Added consecutive ID3v2 header skipping, ADTS AAC probing, and RFC 8216 `com.apple.streaming.transportStreamTimestamp` PTS extraction in `TsDemuxer`.
+  - Live Rai 1 1080p: `123 underruns (SYNC_FAIL)` -> **`0 underruns`, `SyncErr: -21ms`, `25.3 FPS` (`PASS`)**.
+- **Phase 3 — Pipe Headers (`|User-Agent=|Referer=`)**:
+  - Added `NetworkConfig::referer`, CRLF header sanitization (`\r`/`\n` stripping) in `HttpClient`, and `parsePipeHeaders()` in `url_resolver` wired into `PlayerPipeline`.
+
+### Metrics & Quality Status
+- **Test Suite**: 227/227 automated unit and integration tests passing in Docker CI (100% pass rate; 452/452 randomized runs with 0 flakiness).
+- **Commit Discipline**: Strictly enforced `1 file = 1 commit` ultra-atomic history.
+- **Release Reference**: Tagged `v1.0-week4`.
