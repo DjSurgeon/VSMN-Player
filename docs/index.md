@@ -11,7 +11,7 @@ Our goal is to build an industrial-grade, zero-copy video streaming pipeline cap
 * **Zero-Copy Native:** Elimination of unnecessary memory allocations from network socket to OpenGL/SDL2 renderers.
 * **Bounded RSS Backpressure:** Bounded `ConcurrentQueue` and `PtsFrameBuffer` keep Peak RSS under ~155 MB on 1080p live streams.
 * **HLS Demuxed Audio & Pipe Headers:** RFC 8216 `#EXT-X-MEDIA:TYPE=AUDIO` (ID3v2/ADTS) parallel downloads and `|User-Agent=|Referer=` with CRLF sanitization.
-* **Thread-Safety & Chaos Hardening:** Validated by 230/230 GTest checks, ThreadSanitizer (TSan), and a 15-minute Chaos Soak (`268/268` passed, `0` crashes/hangs).
+* **Thread-Safety & Chaos Hardening:** Validated by 241/241 GTest checks, ThreadSanitizer (TSan), and a 15-minute Chaos Soak (`268/268` passed, `0` crashes/hangs).
 
 ## 🏗️ Architecture Overview
 
