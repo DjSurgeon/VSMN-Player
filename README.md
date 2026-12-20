@@ -67,12 +67,13 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - Late video frame dropping and pre-buffer coordination inside `PlayerPipeline`.
 
 ### Rigorous Verification & Metrics (`v1.0-week4`)
-- **230/230** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
+- **241/241** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
 - **RSS Backpressure:** Bounded `ConcurrentQueue` + `PtsFrameBuffer` reduced Peak RSS by 41%–83% (RTVE La 1: `611.2 MB -> 100.8 MB`, TV3: `832.3 MB -> 153.7 MB`).
 - **HLS Demuxed Audio (RFC 8216):** Parallel `#EXT-X-MEDIA:TYPE=AUDIO` download, consecutive ID3v2 skipping, ADTS AAC probing, `com.apple.streaming.transportStreamTimestamp` PTS extraction, and `DEFAULT=YES` muxed audio handling.
 - **Pipe Headers:** `|User-Agent=|Referer=` URL support with strict anti-CRLF sanitization.
 - **Chaos & Fault-Injection Soak (15 min):** `268/268` scenarios passed (`0` crashes, `0` hangs, Peak RSS `20.5 MB`).
-- Zero memory leaks (ASan / Valgrind), zero data races (TSan), and strict `-Wall -Wextra -Wpedantic -Werror`.
+- **CI - Linux (7/7 GREEN):** Code Style (`clang-format`, `shellcheck -r`, `<= 300 LOC` gate), Debug GCC & Clang (`ASan/LSan/UBSan`), `TSan` (0 data races), `Code Coverage`, and `Release Build`.
+- **Code Hygiene:** 100% public headers documented in English Doxygen, 0 files > 300 LOC, 0 open GitHub issues/PRs.
 - Detailed engineering logs in [DEV_LOG.md](DEV_LOG.md).
 
 ## 🏗️ Architecture Overview (Phase 5: FFmpeg Decoders & Subsystem Integration Completed)
@@ -98,7 +99,7 @@ graph TD;
 |--------|------------|---------------|
 | **Language** | `C++20` | Leverages modern concepts, smart pointers, `std::jthread`, and `std::stop_token`. |
 | **Build System** | `CMake` + `Conan 2.0` | Industry standard. Guarantees reproducible builds across Linux/macOS/Windows. |
-| **Testing** | `GTest` + `gcovr` | 230/230 unit & integration tests plus 15-min Chaos Soak (268/268). |
+| **Testing** | `GTest` + `gcovr` | 241/241 unit & integration tests plus 15-min Chaos Soak (268/268). |
 | **Sanitizers** | `ASan`, `TSan`, `UBSan` | Memory leaks, Data Races, and Undefined Behavior are blocked at CI level. |
 | **Decoders** | `FFmpeg (libavcodec)` | Integrated via Conan, H.264/MPEG-4/AAC decoding, dynamic `SwrContext` resampling. |
 | **Renderers** | `OpenGL 3.3` + `SDL2` | Zero-copy YUV420P GLSL rendering and thread-safe PCM audio playback (`ClockPacer` sync). |
