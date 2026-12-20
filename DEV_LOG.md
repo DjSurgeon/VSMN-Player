@@ -71,3 +71,23 @@
 - **Test Suite**: 227/227 automated unit and integration tests passing in Docker CI (100% pass rate; 452/452 randomized runs with 0 flakiness).
 - **Commit Discipline**: Strictly enforced `1 file = 1 commit` ultra-atomic history.
 - **Release Reference**: Tagged `v1.0-week4`.
+
+---
+
+## Hito 4.1: Audio TDD Battery, ASan/LSan Zero-Leak Hardening & 7/7 Green CI (2026-12-20)
+
+- **Audio TDD Battery (`230 -> 241` tests, 0 warnings):**
+  - `TsDemuxerTest`: RFC 8216 ID3v2 `PRIV` 90kHz PTS + ADTS extraction, consecutive ID3v2 tags, 64-case Chaos Monkey fuzzing, and latency benchmark (`< 5 ms/seg`).
+  - `FFmpegAudioDecoderTest`: 440Hz sine wave RMS energy + zero-crossing pitch check (`440 ± 25 Hz`), 44.1kHz/48kHz stereo resampling, 80-packet Chaos Monkey fuzzing, and `> 5x` realtime benchmark.
+  - `SdlAudioRendererTest` & `HlsLiveMockServer`: active-play backpressure (`0` dropped bytes), rapid play/pause/stop concurrency chaos, parallel HLS `#EXT-X-MEDIA:TYPE=AUDIO` rendition download.
+- **Real ASan/LSan Bugs Eliminated (caught by GitHub Actions):**
+  - Fixed `heap-use-after-free` in `PlaybackOrchestrator::processMediaLoop` by keeping `ParsedPlaylistBundle` alive across live playlist reloads (`016f414`, `2c26dc8`).
+  - Fixed `AVIOContext::buffer` + `AVFormatContext` leaks (`5.49 MB -> 0 B`) in `TsDemuxer` and `test_pipeline_integration.cpp` (`0b4e5d9`, `d8b4424`, `d5ec9fc`).
+  - Fixed `stack-use-after-scope` loop capture in `AudioRingBufferStressTest` (`cd7c9f4`).
+- **Code Hygiene & Architecture Invariants:**
+  - 100% public headers in `include/iptv/` documented in English Doxygen (`476e159`, `3c670c2`); 103 redundant inline `//` comments removed across `src/`.
+  - 0 files > 300 LOC across `src/` and `include/` (`playback_orchestrator.cpp` 294 LOC, `player_pipeline.cpp` 286 LOC), enforced in CI.
+- **GitHub & CI Status:**
+  - `CI - Linux`: **7/7 jobs GREEN** (`Code Style & Linting`, `Debug GCC ASan/LSan`, `Debug Clang ASan/LSan`, `TSan`, `Code Coverage`, `Release Build`, `Pipeline Summary`).
+  - `0` open issues (`#59–#79` closed), `0` open PRs (`#31`, `#36`, `#38`, `#39` rebased & squash-merged).
+  - Ready for **Phase 1 Week 5: Dear ImGui GUI** and local sanitizer scripts.
