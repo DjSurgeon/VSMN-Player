@@ -106,14 +106,14 @@ jobs:
       - name: Conan install
         run: |
           cd $GITHUB_WORKSPACE
-          conan install . --build=missing -s build_type=Debug \
+          conan install . --build=missing -s build_type=Release \
             -c tools.system.package_manager:mode=install \
             -c tools.system.package_manager:sudo=True
       
       - name: CMake configure (Coverage)
         run: |
           cd $GITHUB_WORKSPACE
-          cmake -B build-coverage -DCMAKE_TOOLCHAIN_FILE=build/Debug/generators/conan_toolchain.cmake \
+          cmake -B build-coverage -DCMAKE_TOOLCHAIN_FILE=build/Release/generators/conan_toolchain.cmake \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="--coverage -g -O0" \
             -DCMAKE_EXE_LINKER_FLAGS="--coverage" \
