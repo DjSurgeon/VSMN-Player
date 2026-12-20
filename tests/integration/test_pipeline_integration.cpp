@@ -33,6 +33,10 @@ struct FormatContextDeleter {
   void operator()(AVFormatContext* ctx) const noexcept { avformat_free_context(ctx); }
 };
 
+struct InputFormatContextDeleter {
+  void operator()(AVFormatContext* ctx) const noexcept { avformat_close_input(&ctx); }
+};
+
 struct CodecContextDeleter {
   void operator()(AVCodecContext* ctx) const noexcept { avcodec_free_context(&ctx); }
 };
@@ -55,6 +59,7 @@ struct AvioContextDeleter {
 };
 
 using FormatCtxPtr = std::unique_ptr<AVFormatContext, FormatContextDeleter>;
+using InputFormatCtxPtr = std::unique_ptr<AVFormatContext, InputFormatContextDeleter>;
 using CodecCtxPtr = std::unique_ptr<AVCodecContext, CodecContextDeleter>;
 using FramePtr = std::unique_ptr<AVFrame, FrameDeleter>;
 using PacketPtr = std::unique_ptr<AVPacket, PacketDeleter>;
@@ -390,7 +395,7 @@ std::vector<DemuxedPacket> demuxTs(const std::vector<uint8_t>& ts_data, int* vid
   if (!raw_fmt) {
     throw std::runtime_error("Failed to allocate format context");
   }
-  FormatCtxPtr fmt_ctx(raw_fmt);
+  InputFormatCtxPtr fmt_ctx(raw_fmt);
   fmt_ctx->pb = avio_ctx.get();
   fmt_ctx->flags |= AVFMT_FLAG_CUSTOM_IO;
 
