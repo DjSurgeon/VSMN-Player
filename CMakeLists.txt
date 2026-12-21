@@ -70,6 +70,12 @@ find_package(OpenGL REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(GLEW REQUIRED)
 find_package(SDL2 CONFIG REQUIRED)
+find_package(imgui REQUIRED)
+get_filename_component(CONAN_GEN_DIR "${CMAKE_TOOLCHAIN_FILE}" DIRECTORY)
+set(IMGUI_BINDINGS_DIR "${CONAN_GEN_DIR}/imgui_bindings")
+find_package(imgui REQUIRED)
+get_filename_component(CONAN_GEN_DIR "${CMAKE_TOOLCHAIN_FILE}" DIRECTORY)
+set(IMGUI_BINDINGS_DIR "${CONAN_GEN_DIR}/imgui_bindings")
 
 # Include source directories
 add_subdirectory(src)
