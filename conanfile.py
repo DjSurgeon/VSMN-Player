@@ -1,5 +1,8 @@
+import os
+
 from conan import ConanFile
 from conan.tools.cmake import cmake_layout
+from conan.tools.files import copy
 
 
 class IptvPlayerConan(ConanFile):
@@ -58,7 +61,15 @@ class IptvPlayerConan(ConanFile):
         self.requires("libcurl/8.10.1")
         self.requires("ffmpeg/6.1")
         self.requires("gtest/1.14.0")
+        self.requires("imgui/1.91.5")
 
     def build_requirements(self):
         self.test_requires("cpp-httplib/0.15.3")
         self.test_requires("benchmark/1.8.3")
+
+    def generate(self):
+        imgui_res = self.dependencies["imgui"].cpp_info.srcdirs[0]
+        dst = os.path.join(self.generators_folder, "imgui_bindings")
+        copy(self, "imgui_impl_glfw.*", src=imgui_res, dst=dst)
+        copy(self, "imgui_impl_opengl3.*", src=imgui_res, dst=dst)
+        copy(self, "imgui_impl_opengl3_loader.h", src=imgui_res, dst=dst)
