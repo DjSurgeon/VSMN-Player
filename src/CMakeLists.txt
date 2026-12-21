@@ -49,8 +49,17 @@ target_link_libraries(iptv_core PUBLIC
     glfw
     GLEW::GLEW
     SDL2::SDL2
+    imgui_backends
     project_config
 )
+
+add_library(imgui_backends STATIC
+    ${IMGUI_BINDINGS_DIR}/imgui_impl_glfw.cpp
+    ${IMGUI_BINDINGS_DIR}/imgui_impl_opengl3.cpp
+)
+target_include_directories(imgui_backends PUBLIC ${IMGUI_BINDINGS_DIR})
+target_link_libraries(imgui_backends PUBLIC imgui::imgui glfw OpenGL::GL)
+target_compile_options(imgui_backends PRIVATE -w)
 
 # Main executable
 add_executable(iptv_player main.cpp)
