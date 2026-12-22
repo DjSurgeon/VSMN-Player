@@ -6,10 +6,13 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 
 #include "iptv/decoder/decoded_frame.hpp"
 #include "iptv/renderer/renderer_types.hpp"
+
+struct GLFWwindow;
 
 namespace iptv::renderer {
 
@@ -89,6 +92,12 @@ class OpenGLRenderer {
    */
   bool isContextActive() const noexcept;
   bool shouldClose() const noexcept;
+
+  /** @brief Returns the underlying GLFWwindow handle, or nullptr if inactive. */
+  [[nodiscard]] GLFWwindow* nativeWindow() const noexcept;
+
+  /** @brief Registers an optional callback invoked after video draw and before swapBuffers. */
+  void setOverlayCallback(std::function<void()> callback);
 
  private:
   /**
