@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <functional>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 
 #include "iptv/gui/imgui_overlay.hpp"
+#include "iptv/renderer/opengl_renderer.hpp"
 
 namespace iptv::gui::test {
 
@@ -42,6 +44,21 @@ TEST(ImGuiOverlayTest, MoveSemanticsTransferOwnershipSafely) {
   third = std::move(second);
   EXPECT_NO_THROW(third.shutdown());
   EXPECT_NO_THROW(first.shutdown());
+}
+
+TEST(ImGuiOverlayTest, FrameMethodsAreSafeNoOpsWhenUninitialized) {
+  ImGuiOverlay overlay;
+  EXPECT_NO_THROW(overlay.beginFrame());
+  EXPECT_NO_THROW(overlay.endFrame());
+  EXPECT_FALSE(overlay.wantCaptureMouse());
+  EXPECT_FALSE(overlay.wantCaptureKeyboard());
+}
+
+TEST(ImGuiOverlayTest, OpenGLRendererOverlayHookApiIsAvailable) {
+  using R = iptv::renderer::OpenGLRenderer;
+  static_assert(std::is_invocable_r_v<GLFWwindow*, decltype(&R::nativeWindow), const R&>);
+  static_assert(std::is_invocable_v<decltype(&R::setOverlayCallback), R&, std::function<void()>>);
+  SUCCEED();
 }
 
 }  // namespace iptv::gui::test
