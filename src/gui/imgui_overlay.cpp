@@ -1,5 +1,6 @@
 #include "iptv/gui/imgui_overlay.hpp"
 
+#include <GL/glew.h>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -85,6 +86,47 @@ void ImGuiOverlay::shutdown() noexcept {
 bool ImGuiOverlay::isInitialized() const noexcept {
   return pimpl_ != nullptr && pimpl_->context != nullptr && pimpl_->glfw_initialized &&
          pimpl_->opengl3_initialized;
+}
+
+void ImGuiOverlay::beginFrame() {
+  if (!isInitialized()) {
+    return;
+  }
+  ImGui::SetCurrentContext(pimpl_->context);
+  ImGui_ImplOpenGL3_NewFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+}
+
+void ImGuiOverlay::endFrame() {
+  if (!isInitialized()) {
+    return;
+  }
+  ImGui::SetCurrentContext(pimpl_->context);
+  ImGui::Render();
+  const GLboolean prev_blend = glIsEnabled(GL_BLEND);
+  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+  if (prev_blend) {
+    glEnable(GL_BLEND);
+  } else {
+    glDisable(GL_BLEND);
+  }
+}
+
+bool ImGuiOverlay::wantCaptureMouse() const noexcept {
+  if (!isInitialized()) {
+    return false;
+  }
+  ImGui::SetCurrentContext(pimpl_->context);
+  return ImGui::GetIO().WantCaptureMouse;
+}
+
+bool ImGuiOverlay::wantCaptureKeyboard() const noexcept {
+  if (!isInitialized()) {
+    return false;
+  }
+  ImGui::SetCurrentContext(pimpl_->context);
+  return ImGui::GetIO().WantCaptureKeyboard;
 }
 
 }  // namespace iptv::gui
