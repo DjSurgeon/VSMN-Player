@@ -31,6 +31,7 @@ add_library(iptv_core STATIC
     renderer/sdl_audio_renderer.cpp
     renderer/clock_pacer.cpp
     demux/ts_demuxer.cpp
+    gui/imgui_overlay.cpp
 )
 target_include_directories(iptv_core PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/decoder
