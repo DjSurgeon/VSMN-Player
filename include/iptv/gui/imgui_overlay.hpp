@@ -43,6 +43,18 @@ class ImGuiOverlay {
   /** @brief Returns true if the ImGui context and backends are currently initialized. */
   [[nodiscard]] bool isInitialized() const noexcept;
 
+  /** @brief Starts a new ImGui frame (no-op if uninitialized). */
+  void beginFrame();
+
+  /** @brief Renders ImGui draw data over the current framebuffer, preserving GL_BLEND state. */
+  void endFrame();
+
+  /** @brief Returns true if ImGui currently captures mouse input. */
+  [[nodiscard]] bool wantCaptureMouse() const noexcept;
+
+  /** @brief Returns true if ImGui currently captures keyboard input. */
+  [[nodiscard]] bool wantCaptureKeyboard() const noexcept;
+
  private:
   struct Impl;
   std::unique_ptr<Impl> pimpl_;
