@@ -13,6 +13,7 @@ add_executable(unit_tests
     unit/test_sanity.cpp
     unit/demux/test_ts_demuxer.cpp
     unit/gui/test_gui_state.cpp
+    unit/gui/test_imgui_overlay.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
