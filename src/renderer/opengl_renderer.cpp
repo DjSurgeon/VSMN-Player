@@ -32,6 +32,7 @@ class OpenGLRenderer::Impl {
   int height{1080};
   bool vsync{true};
   bool is_context_active{false};
+  std::function<void()> overlay_callback_;
   GLFWwindow* window{nullptr};
   VideoRendererStats stats{};
 
@@ -194,6 +195,9 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   glDrawArrays(GL_TRIANGLES, 0, 6);
   glBindVertexArray(0);
 
+  if (impl_->overlay_callback_) {
+    impl_->overlay_callback_();
+  }
   glfwSwapBuffers(impl_->window);
   glfwPollEvents();
   impl_->stats.frames_rendered++;
@@ -215,6 +219,16 @@ bool OpenGLRenderer::shouldClose() const noexcept {
   }
   glfwPollEvents();
   return glfwWindowShouldClose(impl_->window) != 0;
+}
+
+GLFWwindow* OpenGLRenderer::nativeWindow() const noexcept {
+  return impl_ ? impl_->window : nullptr;
+}
+
+void OpenGLRenderer::setOverlayCallback(std::function<void()> callback) {
+  if (impl_) {
+    impl_->overlay_callback_ = std::move(callback);
+  }
 }
 
 }  // namespace iptv::renderer
