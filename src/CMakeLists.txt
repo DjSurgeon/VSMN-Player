@@ -35,6 +35,7 @@ add_library(iptv_core STATIC
     gui/gui_layout.cpp
     gui/channel_list_panel.cpp
     gui/playback_controls_bar.cpp
+    gui/playlist_url_input.cpp
 )
 target_include_directories(iptv_core PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/decoder
