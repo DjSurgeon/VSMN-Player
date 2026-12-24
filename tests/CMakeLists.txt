@@ -19,6 +19,7 @@ add_executable(unit_tests
     unit/gui/test_playback_controls_bar.cpp
     unit/gui/test_playlist_url_input.cpp
     unit/gui/test_channel_switch_controller.cpp
+    unit/gui/test_telemetry_status_bar.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
