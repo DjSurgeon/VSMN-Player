@@ -33,6 +33,7 @@ add_library(iptv_core STATIC
     demux/ts_demuxer.cpp
     gui/imgui_overlay.cpp
     gui/gui_layout.cpp
+    gui/channel_list_panel.cpp
 )
 target_include_directories(iptv_core PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/decoder
