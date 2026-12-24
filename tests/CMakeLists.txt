@@ -17,6 +17,7 @@ add_executable(unit_tests
     unit/gui/test_gui_layout.cpp
     unit/gui/test_channel_list_panel.cpp
     unit/gui/test_playback_controls_bar.cpp
+    unit/gui/test_playlist_url_input.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
