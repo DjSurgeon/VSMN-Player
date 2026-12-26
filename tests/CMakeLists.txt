@@ -22,6 +22,7 @@ add_executable(unit_tests
     unit/gui/test_telemetry_status_bar.cpp
     unit/gui/test_error_notification.cpp
     unit/gui/test_gui_invariants.cpp
+    unit/gui/test_ui_command_dispatcher.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
