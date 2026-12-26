@@ -38,6 +38,7 @@ add_library(iptv_core STATIC
     gui/playlist_url_input.cpp
     gui/channel_switch_controller.cpp
     gui/telemetry_status_bar.cpp
+    gui/error_notification.cpp
     gui/telemetry_status_bar.cpp
 )
 target_include_directories(iptv_core PRIVATE
