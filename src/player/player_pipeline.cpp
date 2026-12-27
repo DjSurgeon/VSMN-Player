@@ -67,6 +67,7 @@ struct PlayerPipeline::Impl {
   std::jthread audio_demux_thread_;
   std::jthread video_decode_thread_;
   std::jthread timer_thread_;
+  std::atomic<bool> paused_{false};
   PlayerStats stats_{};
 
   Impl(PlayerConfig config) : config_(std::move(config)) {}
@@ -154,10 +155,12 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
               impl->audio_renderer_->setVolume(v);
           };
           cb.on_pause = [&impl]() {
+            impl->paused_.store(true, std::memory_order_release);
             if (impl->audio_renderer_)
               impl->audio_renderer_->pause();
           };
           cb.on_play = [&impl]() {
+            impl->paused_.store(false, std::memory_order_release);
             if (impl->audio_renderer_)
               impl->audio_renderer_->play();
           };
@@ -245,6 +248,13 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       stop_flag.store(true, std::memory_order_release);
       impl->video_buffer_.abort();
       break;
+    }
+    if (impl->paused_.load(std::memory_order_acquire)) {
+      if (!cfg.headless && impl->gl_renderer_) {
+        impl->gl_renderer_->presentOverlayFrame();
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+      continue;
     }
     auto fo = impl->video_buffer_.pop_for(std::chrono::milliseconds(20));
     if (!fo.has_value()) {
