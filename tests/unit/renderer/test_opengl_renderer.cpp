@@ -206,3 +206,12 @@ TEST(OpenGLRendererTest, ZeroDimensionFrameDoesNotCrash) {
     SUCCEED() << "Handled headless GL context exception: " << e.what();
   }
 }
+
+TEST(OpenGLRendererTest, PresentOverlayFrameIsSafeNoOpWithoutActiveContext) {
+  try {
+    iptv::renderer::OpenGLRenderer renderer(640, 480, false, false, false);
+    EXPECT_NO_THROW(renderer.presentOverlayFrame());
+  } catch (const std::runtime_error&) {
+    GTEST_SKIP() << "Headless environment without display";
+  }
+}
