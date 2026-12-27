@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "iptv/gui/channel_list_state.hpp"
@@ -10,7 +11,9 @@
 #include "iptv/gui/player_state.hpp"
 #include "iptv/gui/playlist_url_input.hpp"
 #include "iptv/gui/ui_command_dispatcher.hpp"
-
+namespace iptv::renderer {
+class OpenGLRenderer;
+}
 namespace iptv::gui {
 
 /**
@@ -47,4 +50,20 @@ class GuiSession {
   float last_unmuted_volume_{1.0f};
 };
 
+/** @brief Telemetry provider and playback callbacks bound to a live GuiSession overlay. */
+struct GuiOverlayHooks {
+  std::function<PlayerState()> read_telemetry;  ///< Supplies per-frame PlayerState snapshot.
+  PlaybackActionCallbacks callbacks;            ///< Handles user-triggered UiCommands.
+};
+
+/**
+ * @brief Attaches a GuiSession overlay callback to an active OpenGLRenderer window.
+ * @param renderer Target OpenGLRenderer owning the GLFW window.
+ * @param initial_url Initial stream URL shown in the URL input and channel list.
+ * @param window_width Initial window width in pixels.
+ * @param window_height Initial window height in pixels.
+ * @param hooks Telemetry reader and playback action callbacks.
+ */
+void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& initial_url,
+                      int window_width, int window_height, GuiOverlayHooks hooks);
 }  // namespace iptv::gui
