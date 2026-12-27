@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "iptv/decoder/decoded_frame.hpp"
 #include "iptv/renderer/renderer_types.hpp"
@@ -123,6 +124,15 @@ class SdlAudioRenderer {
    * @note `Noexcept` specifier: `true`.
    */
   int channels() const noexcept;
+
+  /** @brief Sets playback audio gain in [0.0, 1.0] (lock-free, clamped; NaN -> 0.0). */
+  void setVolume(float volume) noexcept;
+
+  /** @brief Returns current playback audio gain in [0.0, 1.0]. */
+  [[nodiscard]] float volume() const noexcept;
+
+  /** @brief Applies linear gain in [0.0, 1.0] to signed 16-bit PCM samples in place. */
+  static void applyVolumeS16(std::span<int16_t> samples, float volume) noexcept;
 
  private:
   /**
