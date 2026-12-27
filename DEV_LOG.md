@@ -91,3 +91,24 @@
   - `CI - Linux`: **7/7 jobs GREEN** (`Code Style & Linting`, `Debug GCC ASan/LSan`, `Debug Clang ASan/LSan`, `TSan`, `Code Coverage`, `Release Build`, `Pipeline Summary`).
   - `0` open issues (`#59–#79` closed), `0` open PRs (`#31`, `#36`, `#38`, `#39` rebased & squash-merged).
   - Ready for **Phase 1 Week 5: Dear ImGui GUI** and local sanitizer scripts.
+
+## Hito 5: Dear ImGui GUI MVP (Week 5)
+
+### Scope & Subsystems Completed
+- **Local Sanitizer Gate (GUI-00 / #80)**: Added POSIX `scripts/test-sanitizers.sh` (`--asan`, `--tsan`, `--all`; `shellcheck -s sh` 0 warnings) building in gitignored `/workspace/build/{asan,tsan}`.
+- **Dear ImGui & CMake Integration (GUI-02 – GUI-04 / #82 – #84)**: Integrated `imgui/1.91.5` via Conan 2.0 with GLFW/OpenGL3 bindings copied to `${generators_folder}/imgui_bindings` and isolated in `imgui_backends` (`-w`, 0 vendored files). Implemented move-only RAII + Pimpl `ImGuiOverlay` and shared `OpenGLRenderer` overlay hook (video quad -> ImGui -> `glfwSwapBuffers`).
+- **Headless-Testable GUI Architecture (GUI-01, GUI-05 – GUI-11, GUI-13 / #81, #85 – #91, #93)**:
+  - State & command contract: `PlayerState`, `ChannelListState`, `UiCommands`, and `UiCommandDispatcher`.
+  - Pure layout math (`computeMainLayout`) with non-overlapping video/side-panel/bottom-bar regions.
+  - UI components: `ChannelListPanel` (`ImGuiListClipper`), `PlaybackControlsBar` (play/pause/stop/volume/mute), `PlaylistUrlInput` (preserving `|User-Agent=|Referer=`), `TelemetryStatusBar` (traffic-light `SyncSeverity`), and `ErrorNotification` (deduplicated auto-dismiss floating toast).
+- **Concurrency-safe `ChannelSwitchController` with atomic generation counter (`last-write-wins`, stale-event rejection)**.
+- **Renderer Hardening**: Added `SDL_Quit()` teardown in `SdlAudioRenderer` when the last audio subsystem reference releases.
+- **Exhaustive Testing, Chaos Monkey & Benchmarks (GUI-12, GUI-14, GUI-15 / #92, #94, #95)**:
+  - Added 6x6 `PlayerStatus` transition matrix, parameterized `800x600..4K` layout invariants, headless `UiCommandDispatcher` tests, 12-switch headless integration stress against local `httplib::Server` (`/ok.m3u8`, `/403.m3u8`, `/500.m3u8`), 4-thread Chaos Monkey zapping, and 100% English Doxygen across all 12 GUI headers.
+
+### Metrics & Quality Status
+- **Test Suite**: `298/298` automated unit and integration tests passing in Release and ASan/LSan (0 leaks in project code).
+- **Thread Safety**: `3/3` PASS under TSan on `ChannelSwitchStressTest` (0 data races, 0 deadlocks).
+- **Zapping Benchmark (5,000 channels, 10,000 switches)**: `p50 = 0.184 us | p95 = 0.407 us | p99 = 0.603 us` vs `< 1,000 us` market IPTV control-plane target.
+- **Code Hygiene**: 12/12 GUI headers documented in English Doxygen, all 21 GUI files `<= 132 LOC` (`<= 300 LOC` gate), `clang-format --Werror --dry-run` green, 0 compiler warnings.
+- **Release Reference**: Target tag `v1.0-week5`.
