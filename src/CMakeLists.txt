@@ -40,6 +40,7 @@ add_library(iptv_core STATIC
     gui/telemetry_status_bar.cpp
     gui/error_notification.cpp
     gui/ui_command_dispatcher.cpp
+    gui/gui_session.cpp
     gui/telemetry_status_bar.cpp
 )
 target_include_directories(iptv_core PRIVATE
