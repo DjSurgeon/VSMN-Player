@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -68,6 +69,8 @@ struct PlayerPipeline::Impl {
   std::jthread video_decode_thread_;
   std::jthread timer_thread_;
   std::atomic<bool> paused_{false};
+  std::mutex next_url_mtx_;
+  std::optional<std::string> pending_next_url_;
   PlayerStats stats_{};
 
   Impl(PlayerConfig config) : config_(std::move(config)) {}
@@ -149,7 +152,11 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
           ps.active_video_codec = st.active_video_codec;
           ps.active_audio_codec = st.active_audio_codec;
           gui::PlaybackActionCallbacks cb;
-          cb.on_stop = [&stop_flag]() { stop_flag.store(true, std::memory_order_release); };
+          cb.on_stop = [&impl]() {
+            impl->paused_.store(true, std::memory_order_release);
+            if (impl->audio_renderer_)
+              impl->audio_renderer_->pause();
+          };
           cb.on_volume = [&impl](float v) {
             if (impl->audio_renderer_)
               impl->audio_renderer_->setVolume(v);
@@ -324,4 +331,13 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
 
 PlayerStats PlayerPipeline::getStats() const { return pimpl_->stats_; }
 
+
+std::optional<std::string> PlayerPipeline::takeNextUrl() {
+  if (!pimpl_)
+    return std::nullopt;
+  std::lock_guard<std::mutex> lk(pimpl_->next_url_mtx_);
+  auto next = std::move(pimpl_->pending_next_url_);
+  pimpl_->pending_next_url_.reset();
+  return next;
+}
 }  // namespace iptv::player
