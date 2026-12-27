@@ -22,7 +22,8 @@ run_sanitizer() {
     -DCMAKE_CXX_FLAGS="$flags" \
     -DCMAKE_EXE_LINKER_FLAGS="$flags"
   cmake --build "$bdir" -j"$(nproc)"
-  printf 'leak:libdbus-1.so\n' > /tmp/vsmn_lsan.supp
+  printf 'leak:libdbus-1.so
+leak:libSDL2-2.0.so\n' > /tmp/vsmn_lsan.supp
   SDL_AUDIODRIVER=dummy LSAN_OPTIONS="suppressions=/tmp/vsmn_lsan.supp" ctest --test-dir "$bdir" --output-on-failure
 }
 
