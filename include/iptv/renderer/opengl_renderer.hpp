@@ -98,6 +98,8 @@ class OpenGLRenderer {
 
   /** @brief Registers an optional callback invoked after video draw and before swapBuffers. */
   void setOverlayCallback(std::function<void()> callback);
+  /** @brief Redraws the last video quad (or black) plus ImGui overlay and swaps buffers. */
+  void presentOverlayFrame();
 
  private:
   /**
