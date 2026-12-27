@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <cstring>
+#include <memory>
 
 #include "iptv/gui/channel_list_panel.hpp"
 #include "iptv/gui/playback_controls_bar.hpp"
 #include "iptv/gui/telemetry_status_bar.hpp"
 #include "iptv/gui/ui_commands.hpp"
+#include "iptv/renderer/opengl_renderer.hpp"
 
 namespace iptv::gui {
 
@@ -68,5 +70,19 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   if (!commands.empty()) {
     dispatchUiCommands(commands, channel_list_, switch_ctrl_, ui_state_, callbacks);
   }
+}
+void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& initial_url,
+                      int window_width, int window_height, GuiOverlayHooks hooks) {
+  void* win = renderer.nativeWindow();
+  if (win == nullptr) {
+    return;
+  }
+  auto gui = std::make_shared<GuiSession>(win, initial_url);
+  auto shared_hooks = std::make_shared<GuiOverlayHooks>(std::move(hooks));
+  renderer.setOverlayCallback([gui, shared_hooks, window_width, window_height]() {
+    PlayerState ps = shared_hooks->read_telemetry ? shared_hooks->read_telemetry() : PlayerState{};
+    gui->renderFrame(static_cast<float>(window_width), static_cast<float>(window_height),
+                     1.0f / 60.0f, ps, shared_hooks->callbacks);
+  });
 }
 }  // namespace iptv::gui
