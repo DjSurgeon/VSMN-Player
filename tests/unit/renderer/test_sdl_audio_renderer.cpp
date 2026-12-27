@@ -1,7 +1,10 @@
 #include <SDL2/SDL.h>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdlib>
+#include <limits>
+#include <span>
 #include <type_traits>
 #include <vector>
 
@@ -237,4 +240,47 @@ TEST(SdlAudioRendererTest, ChaosMonkeyRapidPlayPauseStopNeverDeadlocks) {
                         std::chrono::steady_clock::now() - start)
                         .count();
   EXPECT_LT(elapsed_ms, 2000);
+}
+
+TEST(SdlAudioRendererTest, ApplyVolumeS16ScalesAndClampsSafely) {
+  std::array<int16_t, 4> samples = {0, 1000, -32768, 32767};
+  auto copy = samples;
+  iptv::renderer::SdlAudioRenderer::applyVolumeS16(copy, 1.0f);
+  EXPECT_EQ(copy, samples);
+
+  copy = samples;
+  iptv::renderer::SdlAudioRenderer::applyVolumeS16(copy, 0.5f);
+  EXPECT_EQ(copy[0], 0);
+  EXPECT_EQ(copy[1], 500);
+  EXPECT_EQ(copy[2], -16384);
+  EXPECT_NEAR(copy[3], 16384, 1);
+
+  copy = samples;
+  iptv::renderer::SdlAudioRenderer::applyVolumeS16(copy, 0.0f);
+  for (int16_t s : copy) {
+    EXPECT_EQ(s, 0);
+  }
+
+  copy = samples;
+  iptv::renderer::SdlAudioRenderer::applyVolumeS16(copy, std::numeric_limits<float>::quiet_NaN());
+  for (int16_t s : copy) {
+    EXPECT_EQ(s, 0);
+  }
+
+  copy = samples;
+  iptv::renderer::SdlAudioRenderer::applyVolumeS16(copy, 2.5f);
+  EXPECT_EQ(copy, samples);
+}
+
+TEST(SdlAudioRendererTest, SetVolumeClampsAndPersistsAtomically) {
+  iptv::renderer::SdlAudioRenderer renderer;
+  EXPECT_FLOAT_EQ(renderer.volume(), 1.0f);
+  renderer.setVolume(0.35f);
+  EXPECT_FLOAT_EQ(renderer.volume(), 0.35f);
+  renderer.setVolume(-0.5f);
+  EXPECT_FLOAT_EQ(renderer.volume(), 0.0f);
+  renderer.setVolume(3.0f);
+  EXPECT_FLOAT_EQ(renderer.volume(), 1.0f);
+  renderer.setVolume(std::numeric_limits<float>::quiet_NaN());
+  EXPECT_FLOAT_EQ(renderer.volume(), 0.0f);
 }
