@@ -149,6 +149,10 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
           ps.active_audio_codec = st.active_audio_codec;
           gui::PlaybackActionCallbacks cb;
           cb.on_stop = [&stop_flag]() { stop_flag.store(true, std::memory_order_release); };
+          cb.on_volume = [&impl](float v) {
+            if (impl->audio_renderer_)
+              impl->audio_renderer_->setVolume(v);
+          };
           cb.on_pause = [&impl]() {
             if (impl->audio_renderer_)
               impl->audio_renderer_->pause();
