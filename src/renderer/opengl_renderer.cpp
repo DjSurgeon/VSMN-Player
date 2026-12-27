@@ -30,6 +30,8 @@ class OpenGLRenderer::Impl {
  public:
   int width{1920};
   int height{1080};
+  int last_frame_width{0};
+  int last_frame_height{0};
   bool vsync{true};
   bool is_context_active{false};
   std::function<void()> overlay_callback_;
@@ -184,6 +186,8 @@ void OpenGLRenderer::render(decoder::DecodedFrame frame) {
   glViewport(vp.x, vp.y, vp.width, vp.height);
 
   impl_->texture_manager.upload(frame);
+  impl_->last_frame_width = frame.width;
+  impl_->last_frame_height = frame.height;
 
   impl_->shader_program->use();
   impl_->texture_manager.bind(0);
@@ -231,4 +235,31 @@ void OpenGLRenderer::setOverlayCallback(std::function<void()> callback) {
   }
 }
 
+void OpenGLRenderer::presentOverlayFrame() {
+  if (!impl_ || !impl_->is_context_active || !impl_->window) {
+    return;
+  }
+  glfwMakeContextCurrent(impl_->window);
+  glViewport(0, 0, impl_->width, impl_->height);
+  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+  if (impl_->last_frame_width > 0 && impl_->last_frame_height > 0 && impl_->shader_program) {
+    const auto vp = calculateLetterboxViewport(impl_->width, impl_->height, impl_->last_frame_width,
+                                               impl_->last_frame_height);
+    glViewport(vp.x, vp.y, vp.width, vp.height);
+    impl_->shader_program->use();
+    impl_->texture_manager.bind(0);
+    impl_->shader_program->setUniform("texture_y", 0);
+    impl_->shader_program->setUniform("texture_u", 1);
+    impl_->shader_program->setUniform("texture_v", 2);
+    glBindVertexArray(impl_->vao);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+  }
+  if (impl_->overlay_callback_) {
+    impl_->overlay_callback_();
+  }
+  glfwSwapBuffers(impl_->window);
+  glfwPollEvents();
+}
 }  // namespace iptv::renderer
