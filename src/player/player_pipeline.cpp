@@ -15,6 +15,7 @@
 
 #include "internal/pipeline_demux_workers.hpp"
 #include "internal/url_resolver.hpp"
+#include "iptv/gui/gui_session.hpp"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -135,6 +136,31 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     try {
       impl->gl_renderer_ =
           std::make_unique<OpenGLRenderer>(cfg.window_width, cfg.window_height, false, false, true);
+      if (void* win = impl->gl_renderer_->nativeWindow()) {
+        auto gui = std::make_shared<gui::GuiSession>(win, cfg.url);
+        impl->gl_renderer_->setOverlayCallback([gui, this, &impl, &cfg, &stop_flag]() {
+          gui::PlayerState ps;
+          const auto st = this->getStats();
+          ps.status = gui::PlayerStatus::Playing;
+          ps.fps = st.current_fps;
+          ps.sync_error_ms = st.sync_error_ms;
+          ps.underruns = st.buffer_underruns;
+          ps.active_video_codec = st.active_video_codec;
+          ps.active_audio_codec = st.active_audio_codec;
+          gui::PlaybackActionCallbacks cb;
+          cb.on_stop = [&stop_flag]() { stop_flag.store(true, std::memory_order_release); };
+          cb.on_pause = [&impl]() {
+            if (impl->audio_renderer_)
+              impl->audio_renderer_->pause();
+          };
+          cb.on_play = [&impl]() {
+            if (impl->audio_renderer_)
+              impl->audio_renderer_->play();
+          };
+          gui->renderFrame(static_cast<float>(cfg.window_width),
+                           static_cast<float>(cfg.window_height), 1.0f / 60.0f, ps, cb);
+        });
+      }
     } catch (...) {
       cfg.headless = true;
     }
