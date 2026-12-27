@@ -1,0 +1,72 @@
+#include "iptv/gui/gui_session.hpp"
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <cstring>
+
+#include "iptv/gui/channel_list_panel.hpp"
+#include "iptv/gui/playback_controls_bar.hpp"
+#include "iptv/gui/telemetry_status_bar.hpp"
+#include "iptv/gui/ui_commands.hpp"
+
+namespace iptv::gui {
+
+GuiSession::GuiSession(void* native_window, const std::string& initial_url) {
+  overlay_.initialize(static_cast<GLFWwindow*>(native_window));
+  if (!initial_url.empty()) {
+    const std::size_t cap = url_input_.url_buffer.size();
+    const std::size_t max_copy = (cap > 0) ? cap - 1 : 0;
+    const std::size_t n = std::min(initial_url.size(), max_copy);
+    if (n > 0) {
+      std::memcpy(url_input_.url_buffer.data(), initial_url.data(), n);
+    }
+    if (cap > 0) {
+      url_input_.url_buffer[cap - 1] = '\0';
+    }
+    channel_list_.channels.push_back(ChannelEntry{"Current Stream", initial_url, "Live"});
+    ui_state_.current_channel_index = 0;
+    ui_state_.status = PlayerStatus::Playing;
+  }
+}
+
+void GuiSession::renderFrame(float window_width, float window_height, float delta_sec,
+                             const PlayerState& telemetry,
+                             const PlaybackActionCallbacks& callbacks) {
+  (void)callbacks;
+  ui_state_.fps = telemetry.fps;
+  ui_state_.sync_error_ms = telemetry.sync_error_ms;
+  ui_state_.underruns = telemetry.underruns;
+  ui_state_.dropped_bytes = telemetry.dropped_bytes;
+  ui_state_.bitrate_kbps = telemetry.bitrate_kbps;
+  ui_state_.active_video_codec = telemetry.active_video_codec;
+  ui_state_.active_audio_codec = telemetry.active_audio_codec;
+  ui_state_.last_error = telemetry.last_error;
+  if (ui_state_.status != PlayerStatus::Paused && ui_state_.status != PlayerStatus::Stopped) {
+    ui_state_.status = telemetry.status;
+  }
+  syncErrorNotification(ui_state_, error_notif_);
+  tickErrorNotification(error_notif_, delta_sec);
+  overlay_.beginFrame();
+  const MainLayout layout = computeMainLayout(window_width, window_height, layout_cfg_);
+  UiCommands commands;
+  if (layout.side_panel.width > 0.0f && layout.side_panel.height > 0.0f) {
+    ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x, layout.side_panel.y));
+    ImGui::SetNextWindowSize(ImVec2(layout.side_panel.width, 64.0f));
+    ImGui::Begin("##PlaylistUrlBox", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
+    renderPlaylistUrlInput(url_input_, commands);
+    ImGui::End();
+    drawChannelListPanel({layout.side_panel.x, layout.side_panel.y + 64.0f, layout.side_panel.width,
+                          std::max(0.0f, layout.side_panel.height - 64.0f)},
+                         channel_list_, ui_state_.current_channel_index, channel_list_.filter,
+                         commands);
+  }
+  renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
+  renderTelemetryStatusBar(ui_state_);
+  renderErrorNotification(error_notif_, layout.video);
+  overlay_.endFrame();
+  if (!commands.empty()) {
+    dispatchUiCommands(commands, channel_list_, switch_ctrl_, ui_state_, callbacks);
+  }
+}
+}  // namespace iptv::gui
