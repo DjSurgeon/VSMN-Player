@@ -21,6 +21,7 @@ Following strict YAGNI, single-implementation virtual interfaces were removed in
 | **Renderer** | `include/iptv/renderer/` | `OpenGLRenderer`, `SdlAudioRenderer`, `AudioRingBuffer`, `ClockPacer` |
 | **Player** | `include/iptv/player/` | `PlaybackOrchestrator`, `PlayerPipeline` |
 
+| **GUI (`iptv::gui`)** | `player_state.hpp`, `channel_list_state.hpp`, `ui_commands.hpp`, `imgui_overlay.hpp`, `gui_layout.hpp`, `channel_list_panel.hpp`, `playback_controls_bar.hpp`, `playlist_url_input.hpp`, `channel_switch_controller.hpp`, `telemetry_status_bar.hpp`, `error_notification.hpp`, `ui_command_dispatcher.hpp` | Headless-testable Dear ImGui 1.91.5 GUI overlay, controls, zapping & live telemetry (100% English Doxygen) |
 ### Example: Decoder Error Handling
 
 Our API is designed to be highly self-descriptive and explicit. For example, `DecoderException` and the `DecoderError` enum clearly type all failure states across the decoding plane:
