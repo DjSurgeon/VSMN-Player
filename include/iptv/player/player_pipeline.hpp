@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace iptv::player {
@@ -53,6 +54,8 @@ class PlayerPipeline {
 
   /** @brief Returns a snapshot of current playback statistics. */
   PlayerStats getStats() const;
+  /** @brief Returns and clears a pending hot-switch stream URL requested by the GUI, if any. */
+  [[nodiscard]] std::optional<std::string> takeNextUrl();
 
  private:
   struct Impl;
