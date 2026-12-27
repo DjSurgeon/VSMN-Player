@@ -112,3 +112,16 @@
 - **Zapping Benchmark (5,000 channels, 10,000 switches)**: `p50 = 0.184 us | p95 = 0.407 us | p99 = 0.603 us` vs `< 1,000 us` market IPTV control-plane target.
 - **Code Hygiene**: 12/12 GUI headers documented in English Doxygen, all 21 GUI files `<= 132 LOC` (`<= 300 LOC` gate), `clang-format --Werror --dry-run` green, 0 compiler warnings.
 - **Release Reference**: Target tag `v1.0-week5`.
+### End-of-Day: Live UX/UI Hardening (2026-12-27)
+- **Live Dear ImGui Wiring & QA Cheatsheet**:
+  - Implemented `GuiSession` (`include/iptv/gui/gui_session.hpp`, `src/gui/gui_session.cpp`) composing all Dear ImGui 1.91.5 panels and wired live rendering into `PlayerPipeline`.
+  - Authored [docs/UX_QA_CHEATSHEET.md](docs/UX_QA_CHEATSHEET.md) with copy-pasteable launch commands, real/mock test streams, multi-user QA personas, and an exhaustive error matrix.
+- **Live QA Fixes Shipped & Closed**:
+  - **#99 (`[UX-01]`)**: Added lock-free `SdlAudioRenderer::setVolume`/`volume` and real `int16_t` PCM gain scaling (`applyVolumeS16`) in `audioCallback`, wired to GUI `on_volume` (`14/14` `SdlAudioRendererTest` PASS).
+  - **#100 (`[UX-02]`)**: Added `OpenGLRenderer::presentOverlayFrame()` and atomic `paused_` + non-blocking 60Hz ImGui refresh in `PlayerPipeline` (freezes both video & audio on `Pause`, eliminates UI freeze on 0-frame streams).
+  - **#101 (`[UX-03]`)**: Made `Stop` non-destructive (keeps GLFW window + Dear ImGui alive at 60Hz) and implemented RAII stream hot-switch via `PlayerPipeline::takeNextUrl()` + `main.cpp` loop.
+  - **#102 (`[UX-04]`)**: Extracted `attachGuiOverlay` and `src/player/internal/pipeline_gui_bridge.{hpp,cpp}`, reducing `src/player/player_pipeline.cpp` from `343 LOC` to **`288 LOC`**` (`<= 300 LOC` CI gate).
+- **Verification & Status**:
+  - **Test Suite**: `301/301` PASS under Release and ASan/LSan/UBSan (`0` warnings, `0` leaks).
+  - **Tagged Release**: `v1.0-week5` (`CI - Linux` 7/7 GREEN on `1115c9f`).
+  - **Next Session Backlog**: `#103` (`[UX-05]` regression suite), `#104` (`[UX-06]` Play after Stop), `#105` (`[UX-07]` `--debug` HUD flag), `#106` (`[UX-08]` collapsible Channels panel), `#107` (`[UX-09]` pure `parseM3uChannelList`), `#108` (`[UX-10]` M3U channel-list wiring).
