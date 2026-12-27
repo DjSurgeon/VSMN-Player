@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -24,6 +25,7 @@ class SdlAudioRenderer::Impl {
   SDL_AudioSpec obtained_spec{};
   std::unique_ptr<AudioRingBuffer> ring_buffer;
   std::atomic<bool> is_playing{false};
+  std::atomic<float> volume{1.0f};
   std::atomic<uint64_t> samples_played{0};
   std::atomic<uint64_t> buffer_underruns{0};
   std::atomic<uint64_t> frames_rendered{0};
@@ -55,6 +57,9 @@ void SdlAudioRenderer::Impl::audioCallback(void* userdata, Uint8* stream, int le
   }
 
   auto result = impl->ring_buffer->read(std::span<uint8_t>{stream, static_cast<size_t>(len)});
+  SdlAudioRenderer::applyVolumeS16(std::span<int16_t>{reinterpret_cast<int16_t*>(stream),
+                                                      static_cast<size_t>(len) / sizeof(int16_t)},
+                                   impl->volume.load(std::memory_order_relaxed));
 
   const int channels = impl->obtained_spec.channels > 0 ? impl->obtained_spec.channels : 2;
   const size_t bytes_per_frame = static_cast<size_t>(channels) * sizeof(int16_t);
@@ -290,4 +295,25 @@ int SdlAudioRenderer::channels() const noexcept {
   return impl_ ? impl_->obtained_spec.channels : 0;
 }
 
+void SdlAudioRenderer::setVolume(float v) noexcept {
+  const float clamped = std::isnan(v) ? 0.0f : std::clamp(v, 0.0f, 1.0f);
+  if (impl_)
+    impl_->volume.store(clamped, std::memory_order_relaxed);
+}
+float SdlAudioRenderer::volume() const noexcept {
+  return impl_ ? impl_->volume.load(std::memory_order_relaxed) : 1.0f;
+}
+void SdlAudioRenderer::applyVolumeS16(std::span<int16_t> samples, float v) noexcept {
+  const float gain = std::isnan(v) ? 0.0f : std::clamp(v, 0.0f, 1.0f);
+  if (gain >= 1.0f)
+    return;
+  if (gain <= 0.0f) {
+    std::fill(samples.begin(), samples.end(), int16_t{0});
+    return;
+  }
+  for (int16_t& s : samples) {
+    const long scaled = std::lround(static_cast<double>(s) * static_cast<double>(gain));
+    s = static_cast<int16_t>(std::clamp<long>(scaled, -32768L, 32767L));
+  }
+}
 }  // namespace iptv::renderer
