@@ -107,6 +107,9 @@ SdlAudioRenderer::Impl::~Impl() {
     s_sdl_audio_ref_count--;
     if (s_sdl_audio_ref_count == 0) {
       SDL_QuitSubSystem(SDL_INIT_AUDIO);
+      if (SDL_WasInit(0) == 0) {
+        SDL_Quit();
+      }
     }
   }
 }
@@ -146,6 +149,9 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
     s_sdl_audio_ref_count--;
     if (s_sdl_audio_ref_count == 0) {
       SDL_QuitSubSystem(SDL_INIT_AUDIO);
+      if (SDL_WasInit(0) == 0) {
+        SDL_Quit();
+      }
     }
     throw std::runtime_error(std::string("Failed to open SDL audio device: ") + SDL_GetError());
   }
