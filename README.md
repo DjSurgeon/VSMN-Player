@@ -66,8 +66,8 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - Audio-master clock synchronization (`ClockPacer`) pacing video frames against SDL2 audio playback PTS (`SyncErr: -20ms` to `-22ms`, `0` underruns verified on live streams).
 - Late video frame dropping and pre-buffer coordination inside `PlayerPipeline`.
 
-### Rigorous Verification & Metrics (`v1.0-week4`)
-- **241/241** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
+### Rigorous Verification & Metrics (`v1.0-week5`)
+- **298/298** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
 - **RSS Backpressure:** Bounded `ConcurrentQueue` + `PtsFrameBuffer` reduced Peak RSS by 41%–83% (RTVE La 1: `611.2 MB -> 100.8 MB`, TV3: `832.3 MB -> 153.7 MB`).
 - **HLS Demuxed Audio (RFC 8216):** Parallel `#EXT-X-MEDIA:TYPE=AUDIO` download, consecutive ID3v2 skipping, ADTS AAC probing, `com.apple.streaming.transportStreamTimestamp` PTS extraction, and `DEFAULT=YES` muxed audio handling.
 - **Pipe Headers:** `|User-Agent=|Referer=` URL support with strict anti-CRLF sanitization.
@@ -76,6 +76,11 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - **Code Hygiene:** 100% public headers documented in English Doxygen, 0 files > 300 LOC, 0 open GitHub issues/PRs.
 - Detailed engineering logs in [DEV_LOG.md](DEV_LOG.md).
 
+## 🖥️ Week 5: Dear ImGui GUI MVP (COMPLETE ✅)
+- **Dear ImGui 1.91.5 + Shared OpenGL3/GLFW Loop**: Conan 2.0 integration (`imgui_backends`, 0 vendored files), move-only RAII + Pimpl `ImGuiOverlay`, and single-pass `video quad -> ImGui -> glfwSwapBuffers` rendering.
+- **Interactive Controls & Channel Browser**: `PlaybackControlsBar` (Play/Pause/Stop/Volume/Mute), `ChannelListPanel` (`ImGuiListClipper` for 5,000+ channels), `PlaylistUrlInput` (validating & preserving `|User-Agent=|Referer=`), live `TelemetryStatusBar` (`FPS`, `SyncErr`, `Underruns`, `DropB`, bitrate, codecs), and non-blocking `ErrorNotification` toast.
+- **Zapping & Concurrency**: Atomic generation-based `ChannelSwitchController` + `UiCommandDispatcher` achieving **`p50 = 0.184 µs | p95 = 0.407 µs | p99 = 0.603 µs`** across 10,000 switches on 5,000 channels (vs `< 1,000 µs` market IPTV control-plane target).
+- **Local Sanitizer Gate**: `./scripts/test-sanitizers.sh --asan|--tsan|--all` — **`298/298` PASS** under ASan/LSan (0 leaks) and `3/3` PASS under TSan on `ChannelSwitchStressTest` (0 data races).
 ## 🏗️ Architecture Overview (Phase 5: FFmpeg Decoders & Subsystem Integration Completed)
 
 The system strictly adheres to the **Feature-Sliced Design (FSD)**, keeping domains decoupled and testable.
@@ -99,11 +104,11 @@ graph TD;
 |--------|------------|---------------|
 | **Language** | `C++20` | Leverages modern concepts, smart pointers, `std::jthread`, and `std::stop_token`. |
 | **Build System** | `CMake` + `Conan 2.0` | Industry standard. Guarantees reproducible builds across Linux/macOS/Windows. |
-| **Testing** | `GTest` + `gcovr` | 241/241 unit & integration tests plus 15-min Chaos Soak (268/268). |
+| **Testing** | `GTest` + `gcovr` | 298/298 unit & integration tests plus 15-min Chaos Soak (268/268). |
 | **Sanitizers** | `ASan`, `TSan`, `UBSan` | Memory leaks, Data Races, and Undefined Behavior are blocked at CI level. |
 | **Decoders** | `FFmpeg (libavcodec)` | Integrated via Conan, H.264/MPEG-4/AAC decoding, dynamic `SwrContext` resampling. |
 | **Renderers** | `OpenGL 3.3` + `SDL2` | Zero-copy YUV420P GLSL rendering and thread-safe PCM audio playback (`ClockPacer` sync). |
-| **Next Milestone** | `Dear ImGui` | Interactive GUI overlay and playlist browser (Phase 1 Week 5).
+| **GUI Overlay** | `Dear ImGui 1.91.5` | Headless-testable controls, `ImGuiListClipper` channel list, live telemetry & error toast (`v1.0-week5`). |
 ## 🚦 Quick Start (VSCode DevContainers)
 
 This repository is built for **Plug & Play** contribution. You don't need to install any C++ compilers locally.
