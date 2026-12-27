@@ -6,7 +6,7 @@
 #include "iptv/player/player_pipeline.hpp"
 
 namespace {
-std::atomic<bool> g_stop_flag{0};
+std::atomic<bool> g_stop_flag{false};
 void signalHandler(int) { g_stop_flag.store(true, std::memory_order_release); }
 }  // namespace
 
@@ -33,8 +33,17 @@ int main(int argc, char* argv[]) {
     return 1;
 
   try {
-    iptv::player::PlayerPipeline pipeline(config);
-    pipeline.run(g_stop_flag);
+    while (!g_stop_flag.load(std::memory_order_acquire)) {
+      iptv::player::PlayerPipeline pipeline(config);
+      pipeline.run(g_stop_flag);
+      auto next_url = pipeline.takeNextUrl();
+      if (next_url.has_value() && !next_url->empty()) {
+        config.url = *next_url;
+        g_stop_flag.store(false, std::memory_order_release);
+        continue;
+      }
+      break;
+    }
   } catch (const std::exception& e) {
     std::cerr << "[fatal] " << e.what() << "\n";
     return 1;
