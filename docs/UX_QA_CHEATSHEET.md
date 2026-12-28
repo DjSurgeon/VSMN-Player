@@ -35,3 +35,13 @@
 - [ ] Telemetría en vivo legible: `FPS`, semáforo `SyncErr` (`<= 40ms` verde, `41..120ms` amarillo, `> 120ms` rojo), `Underruns`, `DropB` (`B`/`KB`/`MB`), `Bitrate` (`kbps`/`Mbps`), `Codecs`.
 - [ ] Audio/Vídeo sincronizados (`|SyncErr| <= 40ms`, `0` underruns).
 - [ ] Cierre limpio por botón `Stop`, cierre de ventana (`X`) y `Ctrl+C` (exit 0, sin procesos colgados).
+
+---
+
+## Actualización UX (28/12/2026 — `#103`, `#104`, `#105`)
+
+- **HUD de telemetría opcional (`--debug`, `#105`):**
+  - Modo limpio por defecto (sin ventana Debug): `./run_player.sh "<url>"`
+  - Modo diagnóstico con telemetría en vivo (FPS, SyncErr, Underruns, codecs): `./run_player.sh "<url>" --debug`
+- **Ciclo `Play → Stop → Play` (`#104`):** Verificado que pulsar `Play` después de `Stop` transiciona correctamente a `Playing` sin quedarse colgado.
+- **Suite de regresión automatizada (`#103`):** `ctest -R UxControlsRegressionTest` + `./scripts/test-sanitizers.sh --all` (**307/307 PASS** en ASan/LSan).
