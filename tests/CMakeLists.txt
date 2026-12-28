@@ -76,6 +76,7 @@ add_executable(integration_tests
     integration/test_hls_live_mock_server.cpp
     integration/test_pipeline_rss.cpp
     integration/test_channel_switch_stress.cpp
+    integration/test_ux_controls_regression.cpp
 )
 target_include_directories(integration_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(integration_tests PRIVATE GTest::gmock GTest::gtest_main iptv_core project_config httplib::httplib)
