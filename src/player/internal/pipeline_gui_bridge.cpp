@@ -35,6 +35,7 @@ void attachPipelineGui(PipelineGuiContext ctx) {
       std::lock_guard<std::mutex> lk(c->next_url_mtx);
       c->pending_next_url = sw.target_url;
     }
+    c->paused.store(false, std::memory_order_release);
     c->stop_flag.store(true, std::memory_order_release);
     c->abort_video_buffer();
   };
