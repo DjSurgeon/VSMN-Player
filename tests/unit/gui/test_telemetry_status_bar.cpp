@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include "iptv/gui/gui_session.hpp"
 #include "iptv/gui/telemetry_status_bar.hpp"
+#include "iptv/player/player_pipeline.hpp"
 
 namespace iptv::gui {
 
@@ -53,4 +55,10 @@ TEST(TelemetryStatusBarTest, FormatTelemetrySummaryIncludesMetricsAndFallbackCod
             "FPS: 0.0 | Sync: -5ms | Underruns: 0 | Drop: 0 B | 0 kbps | --/--");
 }
 
+TEST(TelemetryStatusBarTest, DebugOverlayDefaultsToDisabled) {
+  iptv::player::PlayerConfig config;
+  GuiOverlayHooks hooks;
+  EXPECT_FALSE(config.debug_overlay);
+  EXPECT_FALSE(hooks.show_debug_overlay);
+}
 }  // namespace iptv::gui
