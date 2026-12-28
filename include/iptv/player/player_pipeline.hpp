@@ -10,10 +10,11 @@ namespace iptv::player {
 
 /** @brief Configuration parameters for initializing and running PlayerPipeline. */
 struct PlayerConfig {
-  std::string url;        ///< Media source URL (supports |User-Agent=|Referer= pipe headers).
-  bool headless{false};   ///< Run without creating an OpenGL window.
-  int duration_sec{0};    ///< Playback duration limit in seconds (0 = unlimited).
-  int timeout_ms{10000};  ///< Network connection and read timeout in milliseconds.
+  std::string url;            ///< Media source URL (supports |User-Agent=|Referer= pipe headers).
+  bool headless{false};       ///< Run without creating an OpenGL window.
+  bool debug_overlay{false};  ///< Show live telemetry/debug HUD overlay (--debug).
+  int duration_sec{0};        ///< Playback duration limit in seconds (0 = unlimited).
+  int timeout_ms{10000};      ///< Network connection and read timeout in milliseconds.
   std::string user_agent{"Mozilla/5.0 (VSMN-Player/1.0)"};  ///< Default HTTP User-Agent header.
   int window_width{1280};                                   ///< Initial window width in pixels.
   int window_height{720};                                   ///< Initial window height in pixels.
