@@ -13,7 +13,7 @@ void signalHandler(int) { g_stop_flag.store(true, std::memory_order_release); }
 int main(int argc, char* argv[]) {
   if (argc < 2) {
     std::cout << "Usage: " << argv[0]
-              << " <stream_url_or_playlist.m3u8> [--headless] [--duration <sec>]\n";
+              << " <stream_url_or_playlist.m3u8> [--headless] [--debug] [--duration <sec>]\n";
     return 1;
   }
   std::signal(SIGINT, signalHandler);
@@ -24,6 +24,8 @@ int main(int argc, char* argv[]) {
     std::string arg = argv[i];
     if (arg == "--headless")
       config.headless = true;
+    else if (arg == "--debug")
+      config.debug_overlay = true;
     else if (arg == "--duration" && i + 1 < argc)
       config.duration_sec = std::stoi(argv[++i]);
     else if (arg.rfind("--", 0) != 0 && config.url.empty())
