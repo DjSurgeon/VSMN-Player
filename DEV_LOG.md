@@ -125,3 +125,14 @@
   - **Test Suite**: `301/301` PASS under Release and ASan/LSan/UBSan (`0` warnings, `0` leaks).
   - **Tagged Release**: `v1.0-week5` (`CI - Linux` 7/7 GREEN on `1115c9f`).
   - **Next Session Backlog**: `#103` (`[UX-05]` regression suite), `#104` (`[UX-06]` Play after Stop), `#105` (`[UX-07]` `--debug` HUD flag), `#106` (`[UX-08]` collapsible Channels panel), `#107` (`[UX-09]` pure `parseM3uChannelList`), `#108` (`[UX-10]` M3U channel-list wiring).
+
+---
+
+### Cierre de Jornada — 28/12/2026 (UX Regression, Play-after-Stop, `--debug` HUD & Remote Ops)
+
+- **#103 `[UX-05]` (`c656fda`, `65837e1`): Añadida suite determinista headless `tests/integration/test_ux_controls_regression.cpp` (`221 LOC`, 4 tests): escalado PCM volumen/mute (0%/50%/100% + clamp), ciclo no destructivo `Pause/Resume/Stop` con prioridad `stop > pause > play`, teardown limpio con `PlayerPipeline::takeNextUrl()`, y concurrencia lock-free bajo TSan.
+- **#104 `[UX-06]` (`fc12f5b`, `8017fe2`, `e16837b`): Corregido bloqueo en `Play → Stop → Play`: `dispatchUiCommands` transiciona `Stopped → Playing` cuando no hay `current_channel_index`, y `on_switch_channel` resetea `paused = false` antes de `stop_flag = true`. Cubierto por `UiCommandDispatcherTest.PlayFromStoppedTransitionsToPlayingAndInvokesOnPlay`.
+- **#105 `[UX-07]` (`5db2382..2a88e1f`): Flag CLI `--debug` opcional (`PlayerConfig::debug_overlay{false}`, `GuiOverlayHooks::show_debug_overlay{false}`): la interfaz arranca limpia por defecto y muestra el HUD de telemetría solo con `./run_player.sh <url> --debug`. Cubierto por `TelemetryStatusBarTest.DebugOverlayDefaultsToDisabled`.
+- **Operativa remota & delegación (`4aa594a`, `7b94685`):** Documentada y desplegada guía `docs/REMOTE_AI_CONTROL.md` (puente Telegram ↔ `tmux` `vsmn`, servicio `systemd --user`, límite batería `BAT0` 80% persistente y Tailscale SSH de rescate). Fijado `recursive/flint-v1.1:free` en `opencode.json`.
+- **Métricas verificadas:** **307/307 tests PASS** en Release y ASan/LSan (`0` leaks, `0` data races bajo TSan, `clang-format --Werror --dry-run` verde).
+- **Próximo paso:** `#106` `[UX-08]` (panel lateral de canales plegable) y `#119` `[P6-11]` (`sdl_audio_renderer.cpp <= 300 LOC` antes del próximo push a CI).
