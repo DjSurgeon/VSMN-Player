@@ -130,4 +130,21 @@ TEST(UiCommandDispatcherTest, HandlesNullCallbacksAndEmptyCommandsSafely) {
   EXPECT_EQ(state.status, PlayerStatus::Stopped);
 }
 
+TEST(UiCommandDispatcherTest, PlayFromStoppedTransitionsToPlayingAndInvokesOnPlay) {
+  ChannelListState channels;
+  ChannelSwitchController switcher;
+  PlayerState state;
+  state.status = PlayerStatus::Stopped;
+
+  int play_calls = 0;
+  PlaybackActionCallbacks callbacks;
+  callbacks.on_play = [&]() { ++play_calls; };
+
+  UiCommands commands;
+  commands.play = true;
+  dispatchUiCommands(commands, channels, switcher, state, callbacks);
+
+  EXPECT_EQ(state.status, PlayerStatus::Playing);
+  EXPECT_EQ(play_calls, 1);
+}
 }  // namespace iptv::gui
