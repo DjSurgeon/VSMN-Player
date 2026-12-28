@@ -26,7 +26,8 @@ class GuiSession {
    * @param native_window Native window handle.
    * @param initial_url Initial playlist URL, may be empty.
    */
-  explicit GuiSession(void* native_window, const std::string& initial_url);
+  explicit GuiSession(void* native_window, const std::string& initial_url,
+                      bool debug_overlay = false);
 
   /**
    * @brief Renders a frame.
@@ -48,12 +49,14 @@ class GuiSession {
   LayoutConfig layout_cfg_{};
   PlayerState ui_state_{};
   float last_unmuted_volume_{1.0f};
+  bool debug_overlay_{false};
 };
 
 /** @brief Telemetry provider and playback callbacks bound to a live GuiSession overlay. */
 struct GuiOverlayHooks {
   std::function<PlayerState()> read_telemetry;  ///< Supplies per-frame PlayerState snapshot.
   PlaybackActionCallbacks callbacks;            ///< Handles user-triggered UiCommands.
+  bool show_debug_overlay{false};               ///< Enables live telemetry/debug HUD (--debug).
 };
 
 /**
