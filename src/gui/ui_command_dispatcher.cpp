@@ -57,8 +57,11 @@ void dispatchUiCommands(const UiCommands& commands, const ChannelListState& chan
       if (sw.switched && callbacks.on_switch_channel) {
         callbacks.on_switch_channel(sw);
       }
-    } else if (callbacks.on_play) {
-      callbacks.on_play();
+    } else {
+      state.status = PlayerStatus::Playing;
+      if (callbacks.on_play) {
+        callbacks.on_play();
+      }
     }
   }
 }
