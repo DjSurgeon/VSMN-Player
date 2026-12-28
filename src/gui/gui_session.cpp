@@ -14,7 +14,8 @@
 
 namespace iptv::gui {
 
-GuiSession::GuiSession(void* native_window, const std::string& initial_url) {
+GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool debug_overlay)
+    : debug_overlay_(debug_overlay) {
   overlay_.initialize(static_cast<GLFWwindow*>(native_window));
   if (!initial_url.empty()) {
     const std::size_t cap = url_input_.url_buffer.size();
@@ -64,7 +65,9 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
                          commands);
   }
   renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
-  renderTelemetryStatusBar(ui_state_);
+  if (debug_overlay_) {
+    renderTelemetryStatusBar(ui_state_);
+  }
   renderErrorNotification(error_notif_, layout.video);
   overlay_.endFrame();
   if (!commands.empty()) {
@@ -77,7 +80,7 @@ void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& ini
   if (win == nullptr) {
     return;
   }
-  auto gui = std::make_shared<GuiSession>(win, initial_url);
+  auto gui = std::make_shared<GuiSession>(win, initial_url, hooks.show_debug_overlay);
   auto shared_hooks = std::make_shared<GuiOverlayHooks>(std::move(hooks));
   renderer.setOverlayCallback([gui, shared_hooks, window_width, window_height]() {
     PlayerState ps = shared_hooks->read_telemetry ? shared_hooks->read_telemetry() : PlayerState{};
