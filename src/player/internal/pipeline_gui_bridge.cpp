@@ -9,6 +9,7 @@ namespace iptv::player::internal {
 void attachPipelineGui(PipelineGuiContext ctx) {
   auto c = std::make_shared<PipelineGuiContext>(std::move(ctx));
   gui::GuiOverlayHooks hooks;
+  hooks.show_debug_overlay = c->config.debug_overlay;
   hooks.read_telemetry = [c]() {
     const auto st = c->read_stats();
     return gui::PlayerState{
