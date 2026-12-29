@@ -35,6 +35,8 @@ class OpenGLRenderer::Impl {
   bool vsync{true};
   bool is_context_active{false};
   std::function<void()> overlay_callback_;
+  bool is_fullscreen{false};
+  int saved_x{100}, saved_y{100}, saved_w{1280}, saved_h{720};
   GLFWwindow* window{nullptr};
   VideoRendererStats stats{};
 
@@ -262,4 +264,34 @@ void OpenGLRenderer::presentOverlayFrame() {
   glfwSwapBuffers(impl_->window);
   glfwPollEvents();
 }
+
+void OpenGLRenderer::setFullscreen(bool enabled) {
+  if (!impl_ || !impl_->is_context_active || !impl_->window || impl_->is_fullscreen == enabled) {
+    return;
+  }
+  if (enabled) {
+    glfwGetWindowPos(impl_->window, &impl_->saved_x, &impl_->saved_y);
+    glfwGetWindowSize(impl_->window, &impl_->saved_w, &impl_->saved_h);
+    GLFWmonitor* mon = glfwGetPrimaryMonitor();
+    if (mon == nullptr) {
+      return;
+    }
+    const GLFWvidmode* mode = glfwGetVideoMode(mon);
+    if (mode == nullptr) {
+      return;
+    }
+    glfwSetWindowMonitor(impl_->window, mon, 0, 0, mode->width, mode->height, mode->refreshRate);
+    impl_->width = mode->width;
+    impl_->height = mode->height;
+  } else {
+    glfwSetWindowMonitor(impl_->window, nullptr, impl_->saved_x, impl_->saved_y, impl_->saved_w,
+                         impl_->saved_h, 0);
+    impl_->width = impl_->saved_w;
+    impl_->height = impl_->saved_h;
+  }
+  impl_->is_fullscreen = enabled;
+}
+
+bool OpenGLRenderer::isFullscreen() const noexcept { return impl_ ? impl_->is_fullscreen : false; }
+
 }  // namespace iptv::renderer
