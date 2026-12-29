@@ -70,6 +70,9 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   }
   renderErrorNotification(error_notif_, layout.video);
   overlay_.endFrame();
+  if (commands.toggle_side_panel) {
+    layout_cfg_.side_panel_open = !layout_cfg_.side_panel_open;
+  }
   if (!commands.empty()) {
     dispatchUiCommands(commands, channel_list_, switch_ctrl_, ui_state_, callbacks);
   }
