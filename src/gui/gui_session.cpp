@@ -14,7 +14,9 @@
 
 namespace iptv::gui {
 
-GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool debug_overlay)
+GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool debug_overlay,
+                       std::shared_ptr<const std::vector<ChannelEntry>> initial_channels,
+                       std::size_t initial_channel_index)
     : debug_overlay_(debug_overlay) {
   overlay_.initialize(static_cast<GLFWwindow*>(native_window));
   if (!initial_url.empty()) {
@@ -27,16 +29,21 @@ GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool
     if (cap > 0) {
       url_input_.url_buffer[cap - 1] = '\0';
     }
+    ui_state_.status = PlayerStatus::Playing;
+  }
+  if (initial_channels && !initial_channels->empty()) {
+    channel_list_.channels = *initial_channels;
+    ui_state_.current_channel_index =
+        std::min(initial_channel_index, channel_list_.channels.size() - 1);
+  } else if (!initial_url.empty()) {
     channel_list_.channels.push_back(ChannelEntry{"Current Stream", initial_url, "Live"});
     ui_state_.current_channel_index = 0;
-    ui_state_.status = PlayerStatus::Playing;
   }
 }
 
 void GuiSession::renderFrame(float window_width, float window_height, float delta_sec,
                              const PlayerState& telemetry,
                              const PlaybackActionCallbacks& callbacks) {
-  (void)callbacks;
   ui_state_.fps = telemetry.fps;
   ui_state_.sync_error_ms = telemetry.sync_error_ms;
   ui_state_.underruns = telemetry.underruns;
@@ -77,13 +84,15 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
     dispatchUiCommands(commands, channel_list_, switch_ctrl_, ui_state_, callbacks);
   }
 }
+
 void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& initial_url,
                       int window_width, int window_height, GuiOverlayHooks hooks) {
   void* win = renderer.nativeWindow();
   if (win == nullptr) {
     return;
   }
-  auto gui = std::make_shared<GuiSession>(win, initial_url, hooks.show_debug_overlay);
+  auto gui = std::make_shared<GuiSession>(win, initial_url, hooks.show_debug_overlay,
+                                          hooks.initial_channels, hooks.initial_channel_index);
   auto shared_hooks = std::make_shared<GuiOverlayHooks>(std::move(hooks));
   renderer.setOverlayCallback([gui, shared_hooks, window_width, window_height]() {
     PlayerState ps = shared_hooks->read_telemetry ? shared_hooks->read_telemetry() : PlayerState{};
@@ -91,4 +100,5 @@ void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& ini
                      1.0f / 60.0f, ps, shared_hooks->callbacks);
   });
 }
+
 }  // namespace iptv::gui
