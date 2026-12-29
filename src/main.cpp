@@ -1,13 +1,41 @@
 #include <atomic>
+#include <chrono>
 #include <csignal>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "iptv/gui/m3u_channel_parser.hpp"
+#include "iptv/network/http_client.hpp"
 #include "iptv/player/player_pipeline.hpp"
 
 namespace {
 std::atomic<bool> g_stop_flag{false};
 void signalHandler(int) { g_stop_flag.store(true, std::memory_order_release); }
+
+void tryLoadPlaylist(iptv::player::PlayerConfig& config, std::string_view source) {
+  iptv::network::HttpClient http;
+  const iptv::gui::TextFetcher fetcher =
+      [&http](std::string_view url) -> std::optional<std::string> {
+    const auto res = http.download(std::string(url), std::chrono::seconds(8));
+    if (res.isSuccess() && !res.getBody().empty()) {
+      const auto& b = res.getBody();
+      return std::string(b.begin(), b.end());
+    }
+    return std::nullopt;
+  };
+  auto parsed = iptv::gui::loadChannelListFromSource(source, fetcher);
+  if (!parsed.empty()) {
+    std::cout << "[playlist] Loaded " << parsed.size() << " channels from " << source << "\n";
+    config.url = parsed[0].url;
+    config.initial_channels =
+        std::make_shared<const std::vector<iptv::gui::ChannelEntry>>(std::move(parsed));
+    config.initial_channel_index = 0;
+  }
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -35,12 +63,27 @@ int main(int argc, char* argv[]) {
     return 1;
 
   try {
+    tryLoadPlaylist(config, config.url);
     while (!g_stop_flag.load(std::memory_order_acquire)) {
       iptv::player::PlayerPipeline pipeline(config);
       pipeline.run(g_stop_flag);
       auto next_url = pipeline.takeNextUrl();
       if (next_url.has_value() && !next_url->empty()) {
-        config.url = *next_url;
+        bool matched_existing = false;
+        if (config.initial_channels) {
+          for (std::size_t idx = 0; idx < config.initial_channels->size(); ++idx) {
+            if ((*config.initial_channels)[idx].url == *next_url) {
+              config.initial_channel_index = idx;
+              config.url = *next_url;
+              matched_existing = true;
+              break;
+            }
+          }
+        }
+        if (!matched_existing) {
+          config.url = *next_url;
+          tryLoadPlaylist(config, *next_url);
+        }
         g_stop_flag.store(false, std::memory_order_release);
         continue;
       }
