@@ -93,6 +93,10 @@ void renderPlaybackControlsBar(const PlayerState& state, const LayoutRect& bound
       }
       out_commands.volume = next_vol;
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Channels")) {
+      out_commands.toggle_side_panel = true;
+    }
   }
   ImGui::End();
 }
