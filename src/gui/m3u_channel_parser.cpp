@@ -1,6 +1,8 @@
 #include "iptv/gui/m3u_channel_parser.hpp"
 
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 
 namespace iptv {
 namespace gui {
@@ -44,14 +46,9 @@ std::vector<ChannelEntry> parseM3uChannelList(std::string_view m3u_text) {
   std::size_t pos = 0;
   while (pos < text.size()) {
     std::size_t nl = text.find('\n', pos);
-    std::string_view line;
-    if (nl == std::string_view::npos) {
-      line = text.substr(pos);
-      pos = text.size();
-    } else {
-      line = text.substr(pos, nl - pos);
-      pos = nl + 1;
-    }
+    std::string_view line =
+        (nl == std::string_view::npos) ? text.substr(pos) : text.substr(pos, nl - pos);
+    pos = (nl == std::string_view::npos) ? text.size() : nl + 1;
     std::string_view t = trim(line);
     if (t.empty()) {
       continue;
@@ -79,15 +76,44 @@ std::vector<ChannelEntry> parseM3uChannelList(std::string_view m3u_text) {
       if (name.empty()) {
         name = std::string(t);
       }
-      ChannelEntry entry;
-      entry.name = std::move(name);
-      entry.url = std::string(t);
-      entry.group = std::move(group);
-      result.push_back(std::move(entry));
+      result.push_back(ChannelEntry{std::move(name), std::string(t), std::move(group)});
       pending = false;
     }
   }
   return result;
+}
+
+std::vector<ChannelEntry> loadChannelListFromSource(std::string_view source,
+                                                    const TextFetcher& http_fetcher) {
+  const std::string_view src = trim(source);
+  if (src.empty()) {
+    return {};
+  }
+  if (src.starts_with("http://") || src.starts_with("https://")) {
+    if (!http_fetcher) {
+      return {};
+    }
+    const std::size_t pipe = src.find('|');
+    const std::string_view fetch_url = (pipe == std::string_view::npos) ? src : src.substr(0, pipe);
+    const auto text = http_fetcher(fetch_url);
+    return text.has_value() ? parseM3uChannelList(*text) : std::vector<ChannelEntry>{};
+  }
+  std::error_code ec;
+  const std::filesystem::path p(src);
+  if (!std::filesystem::is_regular_file(p, ec)) {
+    return {};
+  }
+  const auto sz = std::filesystem::file_size(p, ec);
+  if (ec || sz == 0 || sz > 32u * 1024u * 1024u) {
+    return {};
+  }
+  std::ifstream in(p, std::ios::binary);
+  if (!in) {
+    return {};
+  }
+  std::string content(static_cast<std::size_t>(sz), '\0');
+  in.read(content.data(), static_cast<std::streamsize>(sz));
+  return parseM3uChannelList(content);
 }
 
 }  // namespace gui
