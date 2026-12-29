@@ -25,6 +25,7 @@ add_executable(unit_tests
     unit/gui/test_ui_command_dispatcher.cpp
     unit/gui/test_m3u_channel_parser.cpp
     unit/gui/test_fullscreen_overlay_controller.cpp
+    unit/gui/test_keyboard_shortcuts.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
