@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "iptv/gui/channel_list_state.hpp"
 #include "iptv/gui/channel_switch_controller.hpp"
@@ -16,27 +19,23 @@ class OpenGLRenderer;
 }
 namespace iptv::gui {
 
-/**
- * @brief Composes all GUI components into a single session.
- */
+/** @brief Composes all GUI components into a single session. */
 class GuiSession {
  public:
   /**
    * @brief Constructs a GuiSession.
    * @param native_window Native window handle.
    * @param initial_url Initial playlist URL, may be empty.
+   * @param debug_overlay Enables live telemetry/debug HUD.
+   * @param initial_channels Optional pre-parsed channel list (zero-copy shared).
+   * @param initial_channel_index Initial active channel index.
    */
   explicit GuiSession(void* native_window, const std::string& initial_url,
-                      bool debug_overlay = false);
+                      bool debug_overlay = false,
+                      std::shared_ptr<const std::vector<ChannelEntry>> initial_channels = {},
+                      std::size_t initial_channel_index = 0);
 
-  /**
-   * @brief Renders a frame.
-   * @param window_width Frame width in pixels.
-   * @param window_height Frame height in pixels.
-   * @param delta_sec Frame delta time in seconds.
-   * @param telemetry Telemetry snapshot.
-   * @param callbacks Playback action callbacks.
-   */
+  /** @brief Renders a frame. */
   void renderFrame(float window_width, float window_height, float delta_sec,
                    const PlayerState& telemetry, const PlaybackActionCallbacks& callbacks);
 
@@ -57,16 +56,11 @@ struct GuiOverlayHooks {
   std::function<PlayerState()> read_telemetry;  ///< Supplies per-frame PlayerState snapshot.
   PlaybackActionCallbacks callbacks;            ///< Handles user-triggered UiCommands.
   bool show_debug_overlay{false};               ///< Enables live telemetry/debug HUD (--debug).
+  std::shared_ptr<const std::vector<ChannelEntry>> initial_channels;  ///< Pre-parsed channels.
+  std::size_t initial_channel_index{0};                               ///< Active channel index.
 };
 
-/**
- * @brief Attaches a GuiSession overlay callback to an active OpenGLRenderer window.
- * @param renderer Target OpenGLRenderer owning the GLFW window.
- * @param initial_url Initial stream URL shown in the URL input and channel list.
- * @param window_width Initial window width in pixels.
- * @param window_height Initial window height in pixels.
- * @param hooks Telemetry reader and playback action callbacks.
- */
+/** @brief Attaches a GuiSession overlay callback to an active OpenGLRenderer window. */
 void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& initial_url,
                       int window_width, int window_height, GuiOverlayHooks hooks);
 }  // namespace iptv::gui
