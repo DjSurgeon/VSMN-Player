@@ -1,10 +1,14 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
+
+#include "iptv/gui/channel_list_state.hpp"
 
 namespace iptv::player {
 
@@ -18,6 +22,8 @@ struct PlayerConfig {
   std::string user_agent{"Mozilla/5.0 (VSMN-Player/1.0)"};  ///< Default HTTP User-Agent header.
   int window_width{1280};                                   ///< Initial window width in pixels.
   int window_height{720};                                   ///< Initial window height in pixels.
+  std::shared_ptr<const std::vector<gui::ChannelEntry>> initial_channels;  ///< Pre-parsed channels.
+  std::size_t initial_channel_index{0};                                    ///< Active channel idx.
 };
 
 /** @brief Runtime playback telemetry snapshot reported by PlayerPipeline. */
@@ -50,12 +56,15 @@ class PlayerPipeline {
    *  @param stop_flag External atomic flag signaling graceful shutdown. */
   void run(std::atomic<bool>& stop_flag);
 
-  /** @brief Requests graceful shutdown and joins all internal worker threads. */
+  /** @brief Stops the active pipeline session and joins worker threads. */
   void stop();
 
-  /** @brief Returns a snapshot of current playback statistics. */
-  PlayerStats getStats() const;
-  /** @brief Returns and clears a pending hot-switch stream URL requested by the GUI, if any. */
+  /** @brief Returns a thread-safe snapshot of current playback statistics.
+   *  @return Current PlayerStats metrics. */
+  [[nodiscard]] PlayerStats getStats() const;
+
+  /** @brief Atomically retrieves and clears a pending hot-switch target URL if any.
+   *  @return Pending next URL/playlist submitted from GUI, or std::nullopt. */
   [[nodiscard]] std::optional<std::string> takeNextUrl();
 
  private:
