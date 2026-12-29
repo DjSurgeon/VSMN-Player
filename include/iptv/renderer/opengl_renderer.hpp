@@ -100,6 +100,10 @@ class OpenGLRenderer {
   void setOverlayCallback(std::function<void()> callback);
   /** @brief Redraws the last video quad (or black) plus ImGui overlay and swaps buffers. */
   void presentOverlayFrame();
+  /** @brief Switches between windowed and borderless/GLFW fullscreen mode (no-op if inactive). */
+  void setFullscreen(bool enabled);
+  /** @brief Returns true if the window is currently in fullscreen mode. */
+  [[nodiscard]] bool isFullscreen() const noexcept;
 
  private:
   /**
