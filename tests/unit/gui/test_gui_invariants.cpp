@@ -132,5 +132,9 @@ TEST(GuiInvariantsTest, UiCommandsEmptyInvariantAcrossAllFields) {
 
   c.playlist_url = "some_url";
   EXPECT_FALSE(c.empty());
+
+  UiCommands toggle_only;
+  toggle_only.toggle_side_panel = true;
+  EXPECT_FALSE(toggle_only.empty());
 }
 }  // namespace iptv::gui
