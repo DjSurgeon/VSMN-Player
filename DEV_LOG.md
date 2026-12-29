@@ -136,3 +136,20 @@
 - **Operativa remota & delegación (`4aa594a`, `7b94685`):** Documentada y desplegada guía `docs/REMOTE_AI_CONTROL.md` (puente Telegram ↔ `tmux` `vsmn`, servicio `systemd --user`, límite batería `BAT0` 80% persistente y Tailscale SSH de rescate). Fijado `recursive/flint-v1.1:free` en `opencode.json`.
 - **Métricas verificadas:** **307/307 tests PASS** en Release y ASan/LSan (`0` leaks, `0` data races bajo TSan, `clang-format --Werror --dry-run` verde).
 - **Próximo paso:** `#106` `[UX-08]` (panel lateral de canales plegable) y `#119` `[P6-11]` (`sdl_audio_renderer.cpp <= 300 LOC` antes del próximo push a CI).
+
+---
+
+### Cierre de Jornada — 29/12/2026 (Week 5 100% Completada + Arranque Week 6 IPTVnator UX Parity)
+
+- **Week 5 — 100% COMPLETADA (`#106`–`#108`):**
+  - **#106 `[UX-08]` (`a64fbd9..d7c7392`):** Panel lateral de canales plegable (`UiCommands::toggle_side_panel` + botón `Channels` en barra inferior + vídeo a ancho completo).
+  - **#107 `[UX-09]` (`3ef9193..0a456e6`):** Parser puro IPTV `.m3u` (`parseM3uChannelList`, `94 LOC`, guarda HLS, benchmark 5,000 canales en `0.03s`, auditado contra `data/iptv-lists/free-tv/playlist.m3u8` de 2,041 canales).
+  - **#108 `[UX-10]` (`6c228b8..b6c6a5d`):** Carga `.m3u` local + HTTP (`loadChannelListFromSource`) + `std::shared_ptr<const std::vector<ChannelEntry>>` zero-copy en `PlayerConfig`/`GuiSession`/`main.cpp` (0 re-parseo en zapping).
+- **Week 6 — IPTVnator UX Parity (`#109`–`#112`, 4/17 completadas):**
+  - **#109 `[P6-01]` (`901fff5..faf9b82`):** Fullscreen `F` / `Esc` / doble clic en vídeo + auto-hide 3s (`FullscreenOverlayState` + `OpenGLRenderer::setFullscreen`, `297 LOC <= 300`).
+  - **#110 `[P6-02]` (`701e202..846247f`):** Atajos globales (`Space`, `M`, `Up`/`Down` ±5%, `PgUp`/`PgDn` circular) respetando `!io.WantTextInput` (`keyboard_shortcuts.cpp`, `55 LOC`).
+  - **#111 `[P6-03]` (`ca146f3..5796830`):** Pestañas `All` / `Groups` / `Favorites` en `ChannelListPanel` con `ImGuiListClipper` O(1) (`198 LOC`, benchmark 5,000 canales en `0.03s`).
+  - **#112 `[P6-04]` (`c7d11c4..caed0fc`):** Favoritos persistentes JSON cero dependencias con escritura atómica `.tmp` + `rename` en `~/.config/vsmn-player/favorites.json` (`favorites_store.cpp`, `145 LOC`).
+- **Métricas verificadas:** **328/328 tests PASS** en Release y ASan/LSan (`0` leaks, `0` warnings, `clang-format --Werror --dry-run` verde).
+- **Próximo paso:** `#113` `[P6-05]`.
+
