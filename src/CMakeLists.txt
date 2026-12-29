@@ -44,6 +44,7 @@ add_library(iptv_core STATIC
     gui/gui_session.cpp
     gui/m3u_channel_parser.cpp
     gui/fullscreen_overlay_controller.cpp
+    gui/keyboard_shortcuts.cpp
     gui/telemetry_status_bar.cpp
 )
 target_include_directories(iptv_core PRIVATE
