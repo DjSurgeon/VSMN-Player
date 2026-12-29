@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "iptv/gui/channel_list_panel.hpp"
+#include "iptv/gui/favorites_store.hpp"
 #include "iptv/gui/keyboard_shortcuts.hpp"
 #include "iptv/gui/playback_controls_bar.hpp"
 #include "iptv/gui/telemetry_status_bar.hpp"
@@ -20,6 +21,7 @@ GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool
                        std::size_t initial_channel_index)
     : debug_overlay_(debug_overlay) {
   overlay_.initialize(static_cast<GLFWwindow*>(native_window));
+  channel_list_.favorite_urls = loadFavorites(defaultFavoritesPath());
   if (!initial_url.empty()) {
     const std::size_t cap = url_input_.url_buffer.size();
     const std::size_t max_copy = (cap > 0) ? cap - 1 : 0;
@@ -117,10 +119,14 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
     ImGui::Begin("##PlaylistUrlBox", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
     renderPlaylistUrlInput(url_input_, commands);
     ImGui::End();
+    const std::size_t fav_before = channel_list_.favorite_urls.size();
     drawChannelListPanel({layout.side_panel.x, layout.side_panel.y + 64.0f, layout.side_panel.width,
                           std::max(0.0f, layout.side_panel.height - 64.0f)},
                          channel_list_, ui_state_.current_channel_index, channel_list_.filter,
                          commands);
+    if (channel_list_.favorite_urls.size() != fav_before) {
+      saveFavorites(defaultFavoritesPath(), channel_list_.favorite_urls);
+    }
   }
   if (fullscreen_state_.controls_visible) {
     renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
