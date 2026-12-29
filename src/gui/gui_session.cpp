@@ -42,8 +42,8 @@ GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool
 }
 
 void GuiSession::renderFrame(float window_width, float window_height, float delta_sec,
-                             const PlayerState& telemetry,
-                             const PlaybackActionCallbacks& callbacks) {
+                             const PlayerState& telemetry, const PlaybackActionCallbacks& callbacks,
+                             const std::function<void(bool)>& on_set_fullscreen) {
   ui_state_.fps = telemetry.fps;
   ui_state_.sync_error_ms = telemetry.sync_error_ms;
   ui_state_.underruns = telemetry.underruns;
@@ -58,7 +58,31 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   syncErrorNotification(ui_state_, error_notif_);
   tickErrorNotification(error_notif_, delta_sec);
   overlay_.beginFrame();
-  const MainLayout layout = computeMainLayout(window_width, window_height, layout_cfg_);
+  const ImGuiIO& io = ImGui::GetIO();
+  if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) {
+    onPointerActivity(fullscreen_state_);
+  }
+  tickFullscreenAutoHide(fullscreen_state_, delta_sec);
+  const float actual_w = (io.DisplaySize.x > 0.0f) ? io.DisplaySize.x : window_width;
+  const float actual_h = (io.DisplaySize.y > 0.0f) ? io.DisplaySize.y : window_height;
+  const MainLayout layout = computeMainLayout(actual_w, actual_h, layout_cfg_);
+  const bool in_video = !io.WantCaptureMouse && io.MousePos.x >= layout.video.x &&
+                        io.MousePos.x <= layout.video.x + layout.video.width &&
+                        io.MousePos.y >= layout.video.y &&
+                        io.MousePos.y <= layout.video.y + layout.video.height;
+  bool fs_changed = false;
+  if (!io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+    toggleFullscreenState(fullscreen_state_, layout_cfg_.side_panel_open);
+    fs_changed = true;
+  } else if (fullscreen_state_.fullscreen && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    fs_changed = setFullscreenState(fullscreen_state_, false, layout_cfg_.side_panel_open);
+  } else if (in_video && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+    toggleFullscreenState(fullscreen_state_, layout_cfg_.side_panel_open);
+    fs_changed = true;
+  }
+  if (fs_changed && on_set_fullscreen) {
+    on_set_fullscreen(fullscreen_state_.fullscreen);
+  }
   UiCommands commands;
   if (layout.side_panel.width > 0.0f && layout.side_panel.height > 0.0f) {
     ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x, layout.side_panel.y));
@@ -71,7 +95,9 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
                          channel_list_, ui_state_.current_channel_index, channel_list_.filter,
                          commands);
   }
-  renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
+  if (fullscreen_state_.controls_visible) {
+    renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
+  }
   if (debug_overlay_) {
     renderTelemetryStatusBar(ui_state_);
   }
@@ -91,13 +117,16 @@ void attachGuiOverlay(renderer::OpenGLRenderer& renderer, const std::string& ini
   if (win == nullptr) {
     return;
   }
+  if (!hooks.on_set_fullscreen) {
+    hooks.on_set_fullscreen = [&renderer](bool enabled) { renderer.setFullscreen(enabled); };
+  }
   auto gui = std::make_shared<GuiSession>(win, initial_url, hooks.show_debug_overlay,
                                           hooks.initial_channels, hooks.initial_channel_index);
   auto shared_hooks = std::make_shared<GuiOverlayHooks>(std::move(hooks));
   renderer.setOverlayCallback([gui, shared_hooks, window_width, window_height]() {
     PlayerState ps = shared_hooks->read_telemetry ? shared_hooks->read_telemetry() : PlayerState{};
     gui->renderFrame(static_cast<float>(window_width), static_cast<float>(window_height),
-                     1.0f / 60.0f, ps, shared_hooks->callbacks);
+                     1.0f / 60.0f, ps, shared_hooks->callbacks, shared_hooks->on_set_fullscreen);
   });
 }
 
