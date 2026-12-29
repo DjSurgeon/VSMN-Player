@@ -67,4 +67,69 @@ TEST(ChannelListPanelTest, BenchmarkFilter5000ChannelsUnderBudget) {
   EXPECT_LT(elapsed_ms, 10) << "Filtering 5000 channels took " << elapsed_ms << " ms";
 }
 
+TEST(ChannelListPanelTest, ExtractUniqueGroupsSortsAndCountsCorrectly) {
+  ChannelListState state;
+  state.channels = {
+      {"La 1", "https://ex.com/1", "Spain"},
+      {"La 2", "https://ex.com/2", "Spain"},
+      {"BBC", "https://ex.com/3", "News"},
+      {"Unknown", "https://ex.com/4", ""},
+  };
+  const auto groups = extractUniqueGroups(state);
+  ASSERT_EQ(groups.size(), 3u);
+  EXPECT_EQ(groups[0].name, "News");
+  EXPECT_EQ(groups[0].count, 1u);
+  EXPECT_EQ(groups[1].name, "Spain");
+  EXPECT_EQ(groups[1].count, 2u);
+  EXPECT_EQ(groups[2].name, "Uncategorized");
+  EXPECT_EQ(groups[2].count, 1u);
+}
+
+TEST(ChannelListPanelTest, FilterForTabSupportsGroupsAndFavorites) {
+  ChannelListState state;
+  state.channels = {
+      {"La 1", "https://ex.com/1", "Spain"},
+      {"La 2", "https://ex.com/2", "Spain"},
+      {"BBC", "https://ex.com/3", "News"},
+  };
+
+  state.active_tab = ChannelTab::Groups;
+  state.selected_group = "Spain";
+  const auto spain = filterChannelIndicesForTab(state, "");
+  ASSERT_EQ(spain.size(), 2u);
+  EXPECT_EQ(spain[0], 0u);
+  EXPECT_EQ(spain[1], 1u);
+
+  EXPECT_TRUE(toggleFavoriteUrl(state, "https://ex.com/3"));
+  state.active_tab = ChannelTab::Favorites;
+  const auto favs = filterChannelIndicesForTab(state, "bbc");
+  ASSERT_EQ(favs.size(), 1u);
+  EXPECT_EQ(favs[0], 2u);
+
+  EXPECT_FALSE(toggleFavoriteUrl(state, "https://ex.com/3"));
+  EXPECT_TRUE(filterChannelIndicesForTab(state, "").empty());
+}
+
+TEST(ChannelListPanelTest, Benchmark5000ChannelsGroupAndTabFilterUnderBudget) {
+  ChannelListState state;
+  state.channels.reserve(5000);
+  for (size_t i = 0; i < 5000; ++i) {
+    state.channels.push_back({"Ch " + std::to_string(i), "https://ex.com/" + std::to_string(i),
+                              "Group_" + std::to_string(i % 20)});
+  }
+  state.active_tab = ChannelTab::Groups;
+  state.selected_group = "Group_7";
+
+  const auto start = std::chrono::steady_clock::now();
+  const auto groups = extractUniqueGroups(state);
+  const auto filtered = filterChannelIndicesForTab(state, "");
+  const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now() - start)
+                              .count();
+
+  EXPECT_EQ(groups.size(), 20u);
+  EXPECT_EQ(filtered.size(), 250u);
+  EXPECT_LT(elapsed_ms, 50) << "Group + tab filter on 5000 channels took " << elapsed_ms << " ms";
+}
+
 }  // namespace iptv::gui::test
