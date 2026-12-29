@@ -45,3 +45,13 @@
   - Modo diagnóstico con telemetría en vivo (FPS, SyncErr, Underruns, codecs): `./run_player.sh "<url>" --debug`
 - **Ciclo `Play → Stop → Play` (`#104`):** Verificado que pulsar `Play` después de `Stop` transiciona correctamente a `Playing` sin quedarse colgado.
 - **Suite de regresión automatizada (`#103`):** `ctest -R UxControlsRegressionTest` + `./scripts/test-sanitizers.sh --all` (**307/307 PASS** en ASan/LSan).
+
+---
+
+## Actualización UX (29/12/2026 — `#106`–`#112`)
+
+- **Listas `.m3u` reales (local + HTTP, `#107`–`#108`):** `./run_player.sh data/iptv-lists/free-tv/playlist.m3u8` carga 2,041 canales zero-copy sin re-parsear en zapping.
+- **Panel lateral plegable (`#106`):** Botón `Channels` en barra inferior alterna el panel lateral y expande el vídeo a ancho completo.
+- **Fullscreen + auto-hide 3s (`#109`):** `F` o doble clic en vídeo alternan fullscreen (`Esc` sale); controles inferiores se ocultan tras 3s sin mover el ratón.
+- **Atajos globales (`#110`):** `Space` (Play/Pause), `M` (Mute/Unmute), `Up`/`Down` (Volumen ±5%), `PgUp`/`PgDn` (Canal siguiente/anterior circular), desactivados automáticamente al escribir en inputs.
+- **Pestañas `All` / `Groups` / `Favorites` + persistencia (`#111`–`#112`):** Botón `*`/`o` por canal guardado atómicamente en `~/.config/vsmn-player/favorites.json` (**328/328 PASS** en ASan/LSan).
