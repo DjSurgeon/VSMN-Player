@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "iptv/gui/channel_list_panel.hpp"
+#include "iptv/gui/keyboard_shortcuts.hpp"
 #include "iptv/gui/playback_controls_bar.hpp"
 #include "iptv/gui/telemetry_status_bar.hpp"
 #include "iptv/gui/ui_commands.hpp"
@@ -84,6 +85,32 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
     on_set_fullscreen(fullscreen_state_.fullscreen);
   }
   UiCommands commands;
+  if (!io.WantTextInput) {
+    const std::size_t ch_count = channel_list_.channels.size();
+    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
+      applyKeyboardShortcut(ShortcutKey::Space, ui_state_, ch_count, last_unmuted_volume_,
+                            commands);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_M, false)) {
+      applyKeyboardShortcut(ShortcutKey::Mute, ui_state_, ch_count, last_unmuted_volume_, commands);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true)) {
+      applyKeyboardShortcut(ShortcutKey::VolumeUp, ui_state_, ch_count, last_unmuted_volume_,
+                            commands);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true)) {
+      applyKeyboardShortcut(ShortcutKey::VolumeDown, ui_state_, ch_count, last_unmuted_volume_,
+                            commands);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_PageUp, false)) {
+      applyKeyboardShortcut(ShortcutKey::ChannelNext, ui_state_, ch_count, last_unmuted_volume_,
+                            commands);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_PageDown, false)) {
+      applyKeyboardShortcut(ShortcutKey::ChannelPrev, ui_state_, ch_count, last_unmuted_volume_,
+                            commands);
+    }
+  }
   if (layout.side_panel.width > 0.0f && layout.side_panel.height > 0.0f) {
     ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x, layout.side_panel.y));
     ImGui::SetNextWindowSize(ImVec2(layout.side_panel.width, 64.0f));
