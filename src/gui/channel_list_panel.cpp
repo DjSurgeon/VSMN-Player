@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <string_view>
 #include <unordered_map>
@@ -36,6 +37,20 @@ bool containsCaseInsensitive(std::string_view haystack, std::string_view needle)
 
 void drawChannelRowsClipped(ChannelListState& state, const std::vector<size_t>& indices,
                             std::optional<size_t> active_channel, UiCommands& out_commands) {
+  static std::optional<size_t> s_last_scrolled_channel;
+  if (active_channel.has_value() && active_channel != s_last_scrolled_channel) {
+    s_last_scrolled_channel = active_channel;
+    for (std::size_t row = 0; row < indices.size(); ++row) {
+      if (indices[row] == *active_channel) {
+        const float row_h = ImGui::GetTextLineHeightWithSpacing();
+        const float view_h = ImGui::GetWindowHeight();
+        if (const auto target_y = computeAutoScrollY(row, row_h, view_h, ImGui::GetScrollY())) {
+          ImGui::SetScrollY(*target_y);
+        }
+        break;
+      }
+    }
+  }
   ImGuiListClipper clipper;
   clipper.Begin(static_cast<int>(indices.size()));
   while (clipper.Step()) {
@@ -134,6 +149,20 @@ bool toggleFavoriteUrl(ChannelListState& state, const std::string& url) {
   }
   state.favorite_urls.insert(url);
   return true;
+}
+
+std::optional<float> computeAutoScrollY(std::size_t active_row, float row_height,
+                                        float viewport_height, float current_scroll_y) noexcept {
+  if (!std::isfinite(row_height) || !std::isfinite(viewport_height) ||
+      !std::isfinite(current_scroll_y) || row_height <= 0.0f || viewport_height <= 0.0f) {
+    return std::nullopt;
+  }
+  const float row_top = static_cast<float>(active_row) * row_height;
+  const float row_bottom = row_top + row_height;
+  if (row_top >= current_scroll_y && row_bottom <= current_scroll_y + viewport_height) {
+    return std::nullopt;
+  }
+  return std::max(0.0f, row_top - viewport_height * 0.5f + row_height * 0.5f);
 }
 
 void drawChannelListPanel(const LayoutRect& bounds, ChannelListState& state,
