@@ -153,3 +153,14 @@
 - **Métricas verificadas:** **328/328 tests PASS** en Release y ASan/LSan (`0` leaks, `0` warnings, `clang-format --Werror --dry-run` verde).
 - **Próximo paso:** `#113` `[P6-05]`.
 
+
+## 2026-12-30 — Week 6 UX Parity Batch 2 (#113–#118)
+- **Week 6 — IPTVnator UX Parity (`#113`–`#118`, 10/17 completadas):**
+  - **#113 `[P6-05]` (`f0a35f5..59021a9`):** Configuración extensible `config.json` (`schema_version=1`, tolerancia a claves desconocidas, MRU `<= 10`, arranque sin argumentos `./run_player.sh` restaurando última sesión; `config_store.cpp`, `252 LOC`).
+  - **#114 `[P6-06]` (`c34bce5..dc351bb`):** Selectores de calidad HLS (`Auto`/`1080p`/`720p`) y pista de audio en `PlaybackControlsBar` + `UiCommands` + `UiCommandDispatcher`.
+  - **#115 `[P6-07]` (`f227a9f..c761e91`):** Spinner de buffering no bloqueante (`Loading`/carga de playlist/stall) + botón `Reconnect` (`Error` o stall `>= 4s`) en `loading_overlay.{hpp,cpp}` (`90 LOC`) + `UiCommands::reconnect`.
+  - **#116 `[P6-08]` (`d9f7eb8..64b97f8`):** Panel lateral redimensionable (`clampSidePanelWidth` `[200, 500]px`, persistido en `config.json`) + splitter arrastrable en `GuiSession` + auto-scroll al canal activo (`computeAutoScrollY`).
+  - **#117 `[P6-09]` (`73c3e2f..5d2ff71`):** Soporte de ficheros locales `.m3u`/`.m3u8` en `validatePlaylistUrlInput` + botón `Refresh` en `PlaylistUrlInput` (`103 LOC`).
+  - **#118 `[P6-10]` (`1bfe5a2..7037c4b`):** Badge OSD translúcido (`1.5s`, fade-out `0.3s`) en atajos de volumen/canal + toggle tema `Dark`/`Light` persistido en `config.json` (`osd_overlay.cpp`, `75 LOC`).
+- **Métricas verificadas:** **343/343 tests PASS** en Release y ASan/LSan (`0` leaks, `0` warnings, `clang-format --Werror --dry-run` verde, todos los módulos `<= 300 LOC`).
+- **Próximo paso:** `#119` `[P6-11]`.
