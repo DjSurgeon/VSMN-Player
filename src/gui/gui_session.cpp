@@ -134,6 +134,9 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   if (debug_overlay_) {
     renderTelemetryStatusBar(ui_state_);
   }
+  const auto load_mode =
+      updateLoadingOverlay(loading_overlay_, ui_state_, channel_list_.loading, delta_sec);
+  renderLoadingOverlay(load_mode, loading_overlay_, layout.video, commands);
   renderErrorNotification(error_notif_, layout.video);
   overlay_.endFrame();
   if (commands.toggle_side_panel) {
