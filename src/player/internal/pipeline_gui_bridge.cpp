@@ -14,10 +14,21 @@ void attachPipelineGui(PipelineGuiContext ctx) {
   hooks.initial_channel_index = c->config.initial_channel_index;
   hooks.read_telemetry = [c]() {
     const auto st = c->read_stats();
-    return gui::PlayerState{
-        gui::PlayerStatus::Playing, std::nullopt,          1.0f,        st.current_fps,
-        st.sync_error_ms,           st.buffer_underruns,   0,           0,
-        st.active_video_codec,      st.active_audio_codec, std::nullopt};
+    return gui::PlayerState{gui::PlayerStatus::Playing,
+                            std::nullopt,
+                            1.0f,
+                            st.current_fps,
+                            st.sync_error_ms,
+                            st.buffer_underruns,
+                            0,
+                            0,
+                            st.active_video_codec,
+                            st.active_audio_codec,
+                            std::nullopt,
+                            {},
+                            -1,
+                            {},
+                            0};
   };
   hooks.callbacks.on_stop = [c]() {
     c->paused.store(true, std::memory_order_release);
