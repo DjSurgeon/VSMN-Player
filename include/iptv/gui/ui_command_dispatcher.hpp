@@ -20,6 +20,7 @@ struct PlaybackActionCallbacks {
   std::function<void()> on_play;                                      ///< Play/resume playback.
   std::function<void(int)> on_select_quality;                         ///< Quality index (-1=Auto).
   std::function<void(int)> on_select_audio_track;                     ///< Audio rendition index.
+  std::function<void()> on_reconnect;                                 ///< Manual stream reconnect.
 };
 
 /** @brief Dispatches a frame's UiCommands into PlayerState, ChannelSwitchController, and callbacks.
