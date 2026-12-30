@@ -44,6 +44,18 @@ void dispatchUiCommands(const UiCommands& commands, const ChannelListState& chan
       callbacks.on_select_audio_track(*commands.selected_audio_track);
     }
   }
+  if (commands.reconnect) {
+    if (state.current_channel_index.has_value()) {
+      switcher.requestStop(state);
+      const auto sw = switcher.requestSwitch(*state.current_channel_index, channels, state);
+      if (sw.switched && callbacks.on_switch_channel) {
+        callbacks.on_switch_channel(sw);
+      }
+    } else if (callbacks.on_reconnect) {
+      callbacks.on_reconnect();
+    }
+    return;
+  }
 
   // Lifecycle priority (stop > pause > play)
   if (commands.stop) {
