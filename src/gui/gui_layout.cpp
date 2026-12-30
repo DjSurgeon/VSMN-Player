@@ -1,6 +1,7 @@
 #include "iptv/gui/gui_layout.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace iptv::gui {
 
@@ -27,4 +28,14 @@ MainLayout computeMainLayout(float window_width, float window_height,
   return layout;
 }
 
+float clampSidePanelWidth(float desired_width, float window_width) noexcept {
+  constexpr float kMinWidth = 200.0f;
+  constexpr float kMaxWidth = 500.0f;
+  constexpr float kDefaultWidth = 300.0f;
+  const float base = std::isfinite(desired_width) ? desired_width : kDefaultWidth;
+  const float max_for_window = (std::isfinite(window_width) && window_width > 0.0f)
+                                   ? std::min(kMaxWidth, std::max(kMinWidth, window_width * 0.6f))
+                                   : kMaxWidth;
+  return std::clamp(base, kMinWidth, max_for_window);
+}
 }  // namespace iptv::gui
