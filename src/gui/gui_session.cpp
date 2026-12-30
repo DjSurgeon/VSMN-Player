@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "iptv/gui/channel_list_panel.hpp"
+#include "iptv/gui/config_store.hpp"
 #include "iptv/gui/favorites_store.hpp"
 #include "iptv/gui/keyboard_shortcuts.hpp"
 #include "iptv/gui/playback_controls_bar.hpp"
@@ -22,6 +23,8 @@ GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool
     : debug_overlay_(debug_overlay) {
   overlay_.initialize(static_cast<GLFWwindow*>(native_window));
   channel_list_.favorite_urls = loadFavorites(defaultFavoritesPath());
+  layout_cfg_.side_panel_width =
+      clampSidePanelWidth(loadAppConfig(defaultConfigPath()).side_panel_width, 1280.0f);
   if (!initial_url.empty()) {
     const std::size_t cap = url_input_.url_buffer.size();
     const std::size_t max_copy = (cap > 0) ? cap - 1 : 0;
@@ -114,6 +117,30 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
     }
   }
   if (layout.side_panel.width > 0.0f && layout.side_panel.height > 0.0f) {
+    ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x - 3.0f, layout.side_panel.y));
+    ImGui::SetNextWindowSize(ImVec2(6.0f, layout.side_panel.height));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    if (ImGui::Begin("##SidePanelSplitterWin", nullptr,
+                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground |
+                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
+      ImGui::InvisibleButton("##SidePanelSplitter", ImVec2(6.0f, layout.side_panel.height));
+      if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+      }
+      if (ImGui::IsItemActive() && io.MouseDelta.x != 0.0f) {
+        layout_cfg_.side_panel_width =
+            clampSidePanelWidth(layout_cfg_.side_panel_width - io.MouseDelta.x, actual_w);
+      }
+      if (ImGui::IsItemDeactivatedAfterEdit()) {
+        const auto cfg_path = defaultConfigPath();
+        AppConfig cfg = loadAppConfig(cfg_path);
+        cfg.side_panel_width = layout_cfg_.side_panel_width;
+        saveAppConfig(cfg_path, cfg);
+      }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
     ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x, layout.side_panel.y));
     ImGui::SetNextWindowSize(ImVec2(layout.side_panel.width, 64.0f));
     ImGui::Begin("##PlaylistUrlBox", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
