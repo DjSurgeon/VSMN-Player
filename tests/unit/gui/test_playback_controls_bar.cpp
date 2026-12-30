@@ -47,4 +47,11 @@ TEST(PlaybackControlsBarTest, MuteToggleFromZeroWithZeroMemoryFallsBackToFullVol
   EXPECT_FLOAT_EQ(last_unmuted, 1.0f);
 }
 
+TEST(PlaybackControlsBarTest, FormatQualityLabelCoversAutoHeightAndBitrateFallback) {
+  EXPECT_EQ(formatQualityLabel(-1, 1080, 5000), "Auto");
+  EXPECT_EQ(formatQualityLabel(0, 1080, 5000), "1080p");
+  EXPECT_EQ(formatQualityLabel(1, 0, 2500), "2500 kbps");
+  EXPECT_EQ(formatQualityLabel(2, 0, 0), "Variant 2");
+}
+
 }  // namespace iptv::gui
