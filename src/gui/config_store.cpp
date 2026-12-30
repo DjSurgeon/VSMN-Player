@@ -183,6 +183,12 @@ AppConfig loadAppConfig(const std::filesystem::path& path) {
           cfg.recent_playlists.push_back(std::move(item));
         }
       }
+    } else if (key == "theme") {
+      std::string val;
+      if (!parseJsonString(s, i, val)) {
+        return AppConfig{};
+      }
+      cfg.theme = (val == "light") ? "light" : "dark";
     } else if (key == "volume" || key == "side_panel_width" || key == "schema_version") {
       const std::size_t start = i;
       while (i < s.size() && s[i] != ',' && s[i] != '}') {
@@ -229,6 +235,7 @@ bool saveAppConfig(const std::filesystem::path& path, const AppConfig& config) {
         << clampFloat(config.volume, 0.0f, 1.0f, 1.0f) << ",\n"
         << "  \"side_panel_width\": " << std::fixed << std::setprecision(1)
         << clampFloat(config.side_panel_width, 180.0f, 600.0f, 300.0f) << ",\n"
+        << "  \"theme\": \"" << (config.theme == "light" ? "light" : "dark") << "\",\n"
         << "  \"recent_playlists\": [";
     for (std::size_t idx = 0; idx < config.recent_playlists.size(); ++idx) {
       out << (idx == 0 ? "\n    \"" : ",\n    \"") << escapeJson(config.recent_playlists[idx])
