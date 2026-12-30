@@ -48,6 +48,7 @@ add_library(iptv_core STATIC
     gui/favorites_store.cpp
     gui/config_store.cpp
     gui/loading_overlay.cpp
+    gui/osd_overlay.cpp
     gui/telemetry_status_bar.cpp
 )
 target_include_directories(iptv_core PRIVATE
