@@ -28,6 +28,7 @@ add_executable(unit_tests
     unit/gui/test_keyboard_shortcuts.cpp
     unit/gui/test_favorites_store.cpp
     unit/gui/test_config_store.cpp
+    unit/gui/test_loading_overlay.cpp
     unit/network/test_http_response.cpp
     unit/network/test_retry_policy.cpp
     unit/network/test_i_http_client.cpp
