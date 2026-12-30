@@ -14,7 +14,9 @@ struct AppConfig {
   std::string last_playlist_url;              ///< Most recently opened playlist or stream URL.
   std::vector<std::string> recent_playlists;  ///< MRU list of recent playlists (max 10).
   float volume{1.0f};                         ///< Saved master audio volume in [0.0, 1.0].
-  float side_panel_width{300.0f};             ///< Saved side panel width in pixels [180, 600].
+  float side_panel_width{300.0f};
+  std::string theme{"dark"};  ///< Saved UI theme ("dark" or "light").             ///< Saved side
+                              ///< panel width in pixels [180, 600].
 };
 
 /**
