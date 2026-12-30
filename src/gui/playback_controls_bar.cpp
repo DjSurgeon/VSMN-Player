@@ -153,6 +153,10 @@ void renderPlaybackControlsBar(const PlayerState& state, const LayoutRect& bound
     if (ImGui::Button("Channels")) {
       out_commands.toggle_side_panel = true;
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Theme")) {
+      out_commands.toggle_theme = true;
+    }
   }
   ImGui::End();
 }
