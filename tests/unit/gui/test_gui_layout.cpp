@@ -60,4 +60,11 @@ TEST(GuiLayoutTest, ZeroOrNegativeWindowDimensionsReturnZeroRectsSafely) {
   EXPECT_FLOAT_EQ(neg.video.height, 0.0f);
 }
 
+TEST(GuiLayoutTest, ClampSidePanelWidthEnforcesBoundsAndWindowRatio) {
+  EXPECT_FLOAT_EQ(clampSidePanelWidth(100.0f, 1280.0f), 200.0f);
+  EXPECT_FLOAT_EQ(clampSidePanelWidth(350.0f, 1280.0f), 350.0f);
+  EXPECT_FLOAT_EQ(clampSidePanelWidth(800.0f, 1280.0f), 500.0f);
+  EXPECT_FLOAT_EQ(clampSidePanelWidth(std::numeric_limits<float>::quiet_NaN(), 1280.0f), 300.0f);
+  EXPECT_FLOAT_EQ(clampSidePanelWidth(450.0f, 600.0f), 360.0f);
+}
 }  // namespace iptv::gui::test
