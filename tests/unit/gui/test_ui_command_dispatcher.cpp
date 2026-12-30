@@ -147,4 +147,35 @@ TEST(UiCommandDispatcherTest, PlayFromStoppedTransitionsToPlayingAndInvokesOnPla
   EXPECT_EQ(state.status, PlayerStatus::Playing);
   EXPECT_EQ(play_calls, 1);
 }
+
+TEST(UiCommandDispatcherTest, DispatchesQualityAndAudioTrackSelectionCommands) {
+  ChannelListState channels;
+  ChannelSwitchController switcher;
+  PlayerState state;
+
+  int last_quality = -99;
+  int last_audio = -99;
+  PlaybackActionCallbacks callbacks;
+  callbacks.on_select_quality = [&](int idx) { last_quality = idx; };
+  callbacks.on_select_audio_track = [&](int idx) { last_audio = idx; };
+
+  UiCommands cmd;
+  cmd.selected_quality = 2;
+  cmd.selected_audio_track = 1;
+  dispatchUiCommands(cmd, channels, switcher, state, callbacks);
+  EXPECT_EQ(state.active_quality_index, 2);
+  EXPECT_EQ(state.active_audio_track_index, 1);
+  EXPECT_EQ(last_quality, 2);
+  EXPECT_EQ(last_audio, 1);
+
+  UiCommands auto_and_invalid;
+  auto_and_invalid.selected_quality = -1;
+  auto_and_invalid.selected_audio_track = -1;
+  dispatchUiCommands(auto_and_invalid, channels, switcher, state, callbacks);
+  EXPECT_EQ(state.active_quality_index, -1);
+  EXPECT_EQ(last_quality, -1);
+  EXPECT_EQ(state.active_audio_track_index, 1);
+  EXPECT_EQ(last_audio, 1);
+}
+
 }  // namespace iptv::gui
