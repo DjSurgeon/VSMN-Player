@@ -1,4 +1,5 @@
 #pragma once
+
 #include <functional>
 #include <string>
 
@@ -9,46 +10,19 @@
 
 namespace iptv::gui {
 
-/**
- * @brief Callbacks triggered by UI command dispatching.
- */
+/** @brief Pipeline-side callbacks invoked by dispatchUiCommands when user intent is validated. */
 struct PlaybackActionCallbacks {
-  /**
-   * @brief Called when volume changes.
-   * @param volume Clamped volume value in [0, 1].
-   */
-  std::function<void(float)> on_volume;
-  /**
-   * @brief Called when a playlist is loaded.
-   * @param normalized_url Validated and normalized playlist URL.
-   */
-  std::function<void(const std::string&)> on_load_playlist;
-  /**
-   * @brief Called when a channel switch result is available.
-   * @param result Outcome of the channel switch request.
-   */
-  std::function<void(const ChannelSwitchResult&)> on_switch_channel;
-  /**
-   * @brief Called to stop playback.
-   */
-  std::function<void()> on_stop;
-  /**
-   * @brief Called to pause playback.
-   */
-  std::function<void()> on_pause;
-  /**
-   * @brief Called to play media.
-   */
-  std::function<void()> on_play;
+  std::function<void(float)> on_volume;                               ///< Clamped volume [0, 1].
+  std::function<void(const std::string&)> on_load_playlist;           ///< Normalized playlist URL.
+  std::function<void(const ChannelSwitchResult&)> on_switch_channel;  ///< Validated channel switch.
+  std::function<void()> on_stop;                                      ///< Stop active playback.
+  std::function<void()> on_pause;                                     ///< Pause active playback.
+  std::function<void()> on_play;                                      ///< Play/resume playback.
+  std::function<void(int)> on_select_quality;                         ///< Quality index (-1=Auto).
+  std::function<void(int)> on_select_audio_track;                     ///< Audio rendition index.
 };
 
-/**
- * @brief Dispatches UI commands to the underlying player and channel switch controller.
- * @param commands The UI commands to process.
- * @param channels Current channel list state.
- * @param switcher Channel switch controller.
- * @param state Player state.
- * @param callbacks Playback action callbacks.
+/** @brief Dispatches a frame's UiCommands into PlayerState, ChannelSwitchController, and callbacks.
  */
 void dispatchUiCommands(const UiCommands& commands, const ChannelListState& channels,
                         ChannelSwitchController& switcher, PlayerState& state,
