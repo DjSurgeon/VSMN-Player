@@ -136,5 +136,13 @@ TEST(GuiInvariantsTest, UiCommandsEmptyInvariantAcrossAllFields) {
   UiCommands toggle_only;
   toggle_only.toggle_side_panel = true;
   EXPECT_FALSE(toggle_only.empty());
+
+  UiCommands quality_only;
+  quality_only.selected_quality = 0;
+  EXPECT_FALSE(quality_only.empty());
+
+  UiCommands audio_only;
+  audio_only.selected_audio_track = 1;
+  EXPECT_FALSE(audio_only.empty());
 }
 }  // namespace iptv::gui
