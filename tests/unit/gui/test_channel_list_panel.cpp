@@ -132,4 +132,15 @@ TEST(ChannelListPanelTest, Benchmark5000ChannelsGroupAndTabFilterUnderBudget) {
   EXPECT_LT(elapsed_ms, 50) << "Group + tab filter on 5000 channels took " << elapsed_ms << " ms";
 }
 
+TEST(ChannelListPanelTest, ComputeAutoScrollYReturnsNulloptWhenVisibleAndCentersWhenOffscreen) {
+  EXPECT_EQ(computeAutoScrollY(5, 20.0f, 200.0f, 50.0f), std::nullopt);
+  const auto below = computeAutoScrollY(20, 20.0f, 200.0f, 0.0f);
+  ASSERT_TRUE(below.has_value());
+  EXPECT_FLOAT_EQ(*below, 310.0f);
+  const auto above = computeAutoScrollY(1, 20.0f, 200.0f, 300.0f);
+  ASSERT_TRUE(above.has_value());
+  EXPECT_FLOAT_EQ(*above, 0.0f);
+  EXPECT_EQ(computeAutoScrollY(5, 0.0f, 200.0f, 0.0f), std::nullopt);
+  EXPECT_EQ(computeAutoScrollY(5, 20.0f, -10.0f, 0.0f), std::nullopt);
+}
 }  // namespace iptv::gui::test
