@@ -61,4 +61,15 @@ void drawChannelListPanel(const LayoutRect& bounds, ChannelListState& state,
                           std::optional<size_t> active_channel, std::string& filter_text,
                           UiCommands& out_commands);
 
+/**
+ * @brief Computes a centered scroll-Y target when active_row is outside the visible viewport.
+ * @param active_row Zero-based row index in the currently filtered list.
+ * @param row_height Height of a single list row in pixels.
+ * @param viewport_height Visible scroll region height in pixels.
+ * @param current_scroll_y Current vertical scroll offset in pixels.
+ * @return New scroll-Y offset if scrolling is needed, or std::nullopt if already visible/invalid.
+ */
+[[nodiscard]] std::optional<float> computeAutoScrollY(std::size_t active_row, float row_height,
+                                                      float viewport_height,
+                                                      float current_scroll_y) noexcept;
 }  // namespace iptv::gui
