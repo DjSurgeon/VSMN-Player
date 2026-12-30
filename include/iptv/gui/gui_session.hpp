@@ -13,6 +13,7 @@
 #include "iptv/gui/gui_layout.hpp"
 #include "iptv/gui/imgui_overlay.hpp"
 #include "iptv/gui/loading_overlay.hpp"
+#include "iptv/gui/osd_overlay.hpp"
 #include "iptv/gui/player_state.hpp"
 #include "iptv/gui/playlist_url_input.hpp"
 #include "iptv/gui/ui_command_dispatcher.hpp"
@@ -43,6 +44,8 @@ class GuiSession {
   LayoutConfig layout_cfg_{};
   FullscreenOverlayState fullscreen_state_{};
   LoadingOverlayState loading_overlay_{};
+  OsdOverlayState osd_state_{};
+  UiTheme active_theme_{UiTheme::Dark};
   PlayerState ui_state_{};
   float last_unmuted_volume_{1.0f};
   bool debug_overlay_{false};
