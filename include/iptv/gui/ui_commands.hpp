@@ -12,6 +12,7 @@ struct UiCommands {
   bool pause{false};                        ///< User requested pause.
   bool stop{false};                         ///< User requested stop.
   bool toggle_side_panel{false};            ///< User requested toggling the channels side panel.
+  bool reconnect{false};                    ///< User requested manual stream reconnect.
   std::optional<float> volume;              ///< Requested volume level in [0.0, 1.0].
   std::optional<size_t> selected_channel;   ///< Index of newly selected channel.
   std::optional<std::string> playlist_url;  ///< Newly submitted playlist/stream URL.
@@ -20,7 +21,7 @@ struct UiCommands {
 
   /** @brief Returns true if no user action was triggered during this frame. */
   [[nodiscard]] bool empty() const noexcept {
-    return !play && !pause && !stop && !toggle_side_panel && !volume.has_value() &&
+    return !play && !pause && !stop && !toggle_side_panel && !reconnect && !volume.has_value() &&
            !selected_channel.has_value() && !playlist_url.has_value() &&
            !selected_quality.has_value() && !selected_audio_track.has_value();
   }
