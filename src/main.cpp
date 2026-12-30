@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "iptv/gui/config_store.hpp"
 #include "iptv/gui/m3u_channel_parser.hpp"
 #include "iptv/network/http_client.hpp"
 #include "iptv/player/player_pipeline.hpp"
@@ -39,13 +40,11 @@ void tryLoadPlaylist(iptv::player::PlayerConfig& config, std::string_view source
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc < 2) {
-    std::cout << "Usage: " << argv[0]
-              << " <stream_url_or_playlist.m3u8> [--headless] [--debug] [--duration <sec>]\n";
-    return 1;
-  }
   std::signal(SIGINT, signalHandler);
   std::signal(SIGTERM, signalHandler);
+
+  const auto cfg_path = iptv::gui::defaultConfigPath();
+  iptv::gui::AppConfig app_cfg = iptv::gui::loadAppConfig(cfg_path);
 
   iptv::player::PlayerConfig config;
   for (int i = 1; i < argc; ++i) {
@@ -59,11 +58,22 @@ int main(int argc, char* argv[]) {
     else if (arg.rfind("--", 0) != 0 && config.url.empty())
       config.url = arg;
   }
-  if (config.url.empty())
-    return 1;
+  if (config.url.empty()) {
+    if (!app_cfg.last_playlist_url.empty()) {
+      config.url = app_cfg.last_playlist_url;
+      std::cout << "[session] Restoring last playlist: " << config.url << "\n";
+    } else {
+      std::cout << "Usage: " << argv[0]
+                << " [stream_url_or_playlist.m3u8] [--headless] [--debug] [--duration <sec>]\n";
+      return 1;
+    }
+  }
 
   try {
-    tryLoadPlaylist(config, config.url);
+    const std::string initial_source = config.url;
+    iptv::gui::recordRecentPlaylist(app_cfg, initial_source);
+    iptv::gui::saveAppConfig(cfg_path, app_cfg);
+    tryLoadPlaylist(config, initial_source);
     while (!g_stop_flag.load(std::memory_order_acquire)) {
       iptv::player::PlayerPipeline pipeline(config);
       pipeline.run(g_stop_flag);
@@ -82,6 +92,8 @@ int main(int argc, char* argv[]) {
         }
         if (!matched_existing) {
           config.url = *next_url;
+          iptv::gui::recordRecentPlaylist(app_cfg, *next_url);
+          iptv::gui::saveAppConfig(cfg_path, app_cfg);
           tryLoadPlaylist(config, *next_url);
         }
         g_stop_flag.store(false, std::memory_order_release);
