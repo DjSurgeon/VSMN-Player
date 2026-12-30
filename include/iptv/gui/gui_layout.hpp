@@ -34,4 +34,11 @@ struct MainLayout {
 [[nodiscard]] MainLayout computeMainLayout(float window_width, float window_height,
                                            const LayoutConfig& config = {}) noexcept;
 
+/**
+ * @brief Clamps a desired side panel width to [200px, min(500px, 60% of window_width)].
+ * @param desired_width Requested panel width in pixels (NaN/inf fallback to 300px).
+ * @param window_width Current total window width in pixels.
+ * @return Clamped side panel width in pixels.
+ */
+[[nodiscard]] float clampSidePanelWidth(float desired_width, float window_width) noexcept;
 }  // namespace iptv::gui
