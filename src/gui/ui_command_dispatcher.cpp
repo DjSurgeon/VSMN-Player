@@ -32,6 +32,18 @@ void dispatchUiCommands(const UiCommands& commands, const ChannelListState& chan
       callbacks.on_switch_channel(sw);
     }
   }
+  if (commands.selected_quality.has_value()) {
+    state.active_quality_index = *commands.selected_quality;
+    if (callbacks.on_select_quality) {
+      callbacks.on_select_quality(*commands.selected_quality);
+    }
+  }
+  if (commands.selected_audio_track.has_value() && *commands.selected_audio_track >= 0) {
+    state.active_audio_track_index = *commands.selected_audio_track;
+    if (callbacks.on_select_audio_track) {
+      callbacks.on_select_audio_track(*commands.selected_audio_track);
+    }
+  }
 
   // Lifecycle priority (stop > pause > play)
   if (commands.stop) {
