@@ -23,8 +23,10 @@ GuiSession::GuiSession(void* native_window, const std::string& initial_url, bool
     : debug_overlay_(debug_overlay) {
   overlay_.initialize(static_cast<GLFWwindow*>(native_window));
   channel_list_.favorite_urls = loadFavorites(defaultFavoritesPath());
-  layout_cfg_.side_panel_width =
-      clampSidePanelWidth(loadAppConfig(defaultConfigPath()).side_panel_width, 1280.0f);
+  const AppConfig startup_cfg = loadAppConfig(defaultConfigPath());
+  layout_cfg_.side_panel_width = clampSidePanelWidth(startup_cfg.side_panel_width, 1280.0f);
+  active_theme_ = themeFromString(startup_cfg.theme);
+  applyImGuiTheme(active_theme_);
   if (!initial_url.empty()) {
     const std::size_t cap = url_input_.url_buffer.size();
     const std::size_t max_copy = (cap > 0) ? cap - 1 : 0;
@@ -63,6 +65,7 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   }
   syncErrorNotification(ui_state_, error_notif_);
   tickErrorNotification(error_notif_, delta_sec);
+  tickOsd(osd_state_, delta_sec);
   overlay_.beginFrame();
   const ImGuiIO& io = ImGui::GetIO();
   if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) {
@@ -115,6 +118,14 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
       applyKeyboardShortcut(ShortcutKey::ChannelPrev, ui_state_, ch_count, last_unmuted_volume_,
                             commands);
     }
+    if (commands.volume.has_value()) {
+      const int pct = static_cast<int>(clampVolume(*commands.volume) * 100.0f + 0.5f);
+      triggerOsd(osd_state_, pct <= 0 ? "Muted" : ("Volume: " + std::to_string(pct) + "%"));
+    }
+    if (commands.selected_channel.has_value() &&
+        *commands.selected_channel < channel_list_.channels.size()) {
+      triggerOsd(osd_state_, "CH: " + channel_list_.channels[*commands.selected_channel].name);
+    }
   }
   if (layout.side_panel.width > 0.0f && layout.side_panel.height > 0.0f) {
     ImGui::SetNextWindowPos(ImVec2(layout.side_panel.x - 3.0f, layout.side_panel.y));
@@ -158,6 +169,16 @@ void GuiSession::renderFrame(float window_width, float window_height, float delt
   if (fullscreen_state_.controls_visible) {
     renderPlaybackControlsBar(ui_state_, layout.bottom_bar, commands, last_unmuted_volume_);
   }
+  if (commands.toggle_theme) {
+    active_theme_ = toggleTheme(active_theme_);
+    applyImGuiTheme(active_theme_);
+    const auto cfg_path = defaultConfigPath();
+    AppConfig cfg = loadAppConfig(cfg_path);
+    cfg.theme = std::string(themeToString(active_theme_));
+    saveAppConfig(cfg_path, cfg);
+    triggerOsd(osd_state_, active_theme_ == UiTheme::Light ? "Theme: Light" : "Theme: Dark");
+  }
+  renderOsdOverlay(osd_state_, layout.video);
   if (debug_overlay_) {
     renderTelemetryStatusBar(ui_state_);
   }
