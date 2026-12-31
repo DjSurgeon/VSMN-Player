@@ -35,7 +35,9 @@ TEST(FavoritesStoreTest, MissingEmptyAndCorruptedFilesReturnEmptySafely) {
   EXPECT_TRUE(loadFavorites(dir / "does_not_exist.json").empty());
 
   const auto empty_file = dir / "empty.json";
-  { std::ofstream out(empty_file, std::ios::binary); }
+  {
+    std::ofstream out(empty_file, std::ios::binary);
+  }
   EXPECT_TRUE(loadFavorites(empty_file).empty());
 
   const auto corrupt_file = dir / "corrupt.json";
