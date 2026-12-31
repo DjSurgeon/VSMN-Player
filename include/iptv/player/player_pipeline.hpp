@@ -12,6 +12,8 @@
 
 namespace iptv::player {
 
+class AppHost;
+
 /** @brief Configuration parameters for initializing and running PlayerPipeline. */
 struct PlayerConfig {
   std::string url;            ///< Media source URL (supports |User-Agent=|Referer= pipe headers).
@@ -24,6 +26,7 @@ struct PlayerConfig {
   int window_height{720};                                   ///< Initial window height in pixels.
   std::shared_ptr<const std::vector<gui::ChannelEntry>> initial_channels;  ///< Pre-parsed channels.
   std::size_t initial_channel_index{0};                                    ///< Active channel idx.
+  AppHost* host{nullptr};  ///< Optional persistent AppHost.
 };
 
 /** @brief Runtime playback telemetry snapshot reported by PlayerPipeline. */
