@@ -11,7 +11,7 @@ Our goal is to build an industrial-grade, zero-copy video streaming pipeline cap
 * **Zero-Copy Native:** Elimination of unnecessary memory allocations from network socket to OpenGL/SDL2 renderers.
 * **Bounded RSS Backpressure:** Bounded `ConcurrentQueue` and `PtsFrameBuffer` keep Peak RSS under ~155 MB on 1080p live streams.
 * **HLS Demuxed Audio & Pipe Headers:** RFC 8216 `#EXT-X-MEDIA:TYPE=AUDIO` (ID3v2/ADTS) parallel downloads and `|User-Agent=|Referer=` with CRLF sanitization.
-* **Thread-Safety & Chaos Hardening:** Validated by 328/328 GTest checks, ThreadSanitizer (TSan), and a 15-minute Chaos Soak (`268/268` passed, `0` crashes/hangs).
+* **Thread-Safety & Chaos Hardening:** Validated by 356/356 GTest checks, ThreadSanitizer (TSan), and a 15-minute Chaos Soak (`268/268` passed, `0` crashes/hangs).
 
 * **Dear ImGui GUI MVP (Week 5):** Headless-testable controls, `ImGuiListClipper` channel list, `|User-Agent=|Referer=` URL validation, live telemetry status bar, non-blocking error toast, and sub-microsecond control-plane zapping (`p50 = 0.184 µs | p99 = 0.603 µs`).
 ## 🏗️ Architecture Overview
@@ -50,3 +50,9 @@ graph TD
 ```
 
 Explore the documentation through the navigation menu to deep dive into our network layer, CI/CD pipelines, and API references.
+
+## Week 6 Complete & Roadmap (Week 7 - Week 8)
+
+- **Week 6 Complete (17/17, CI - Linux 7/7 GREEN):** Persistent `AppHost` flicker-free zapping, Fullscreen (`F`/`Esc`), global shortcuts, `All`/`Groups`/`Favorites` tabs, atomic `favorites.json` and `config.json`, HLS Quality & Audio selectors, buffering spinner + `Reconnect`, resizable splitter, local `.m3u` + `Refresh`, 1.5s OSD + Dark/Light theme, `AVHWDeviceContext` CPU fallback, zero-copy `NV12` 4K (`9.4 ns/frame`), and `0 std::mutex` lock-free hot-path audit (`356/356` ASan/LSan PASS, TSan `0` races).
+- **Week 7 (`#126`–`#134`, Target `500+` Tests):** HTTP error logging & fail-fast, mid-stream drop recovery, persistence TSan crash-safety, 20-cycle RSS ceiling soak, `320x240` to `4K` GUI invariants, CI flake-check, and `player/`/`demux/`/`network/` fuzz batteries.
+- **Week 8 (`#135`–`#139`, Android NDK `arm64-v8a`):** Hexagonal `IVideoSink`/`IAudioSink` ports (only 14 desktop files in `src/`, 0 in `include/`), Android NDK Conan 2.0 toolchain, `HwAccelMode::MediaCodec`, `Oboe/AAudio` + `EGL/GLES 3.0`, and thin JNI + Jetpack Compose MVP.
