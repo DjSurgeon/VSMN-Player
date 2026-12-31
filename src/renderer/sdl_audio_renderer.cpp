@@ -12,12 +12,11 @@
 #include <thread>
 #include <utility>
 
+#include "internal/pcm_volume.hpp"
+#include "internal/sdl_audio_init.hpp"
 #include "iptv/renderer/audio_ring_buffer.hpp"
 
 namespace iptv::renderer {
-
-static std::atomic<int> s_sdl_audio_ref_count{0};
-static std::mutex s_sdl_audio_mutex;
 
 class SdlAudioRenderer::Impl {
  public:
@@ -107,30 +106,13 @@ void SdlAudioRenderer::Impl::closeDevice() noexcept {
 
 SdlAudioRenderer::Impl::~Impl() {
   closeDevice();
-  std::lock_guard<std::mutex> lock{s_sdl_audio_mutex};
-  if (s_sdl_audio_ref_count > 0) {
-    s_sdl_audio_ref_count--;
-    if (s_sdl_audio_ref_count == 0) {
-      SDL_QuitSubSystem(SDL_INIT_AUDIO);
-      if (SDL_WasInit(0) == 0) {
-        SDL_Quit();
-      }
-    }
-  }
+  internal::releaseSdlAudioSubsystem();
 }
 
 void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
   closeDevice();
 
-  {
-    std::lock_guard<std::mutex> lock{s_sdl_audio_mutex};
-    if (s_sdl_audio_ref_count == 0) {
-      if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
-        throw std::runtime_error(std::string("Failed to initialize SDL audio: ") + SDL_GetError());
-      }
-    }
-    s_sdl_audio_ref_count++;
-  }
+  internal::acquireSdlAudioSubsystem();
 
   requested_sample_rate = sample_rate;
   requested_channels = channels;
@@ -150,14 +132,7 @@ void SdlAudioRenderer::Impl::openDevice(int sample_rate, int channels) {
 
   device_id = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained_spec, 0);
   if (device_id == 0) {
-    std::lock_guard<std::mutex> lock{s_sdl_audio_mutex};
-    s_sdl_audio_ref_count--;
-    if (s_sdl_audio_ref_count == 0) {
-      SDL_QuitSubSystem(SDL_INIT_AUDIO);
-      if (SDL_WasInit(0) == 0) {
-        SDL_Quit();
-      }
-    }
+    internal::releaseSdlAudioSubsystem();
     throw std::runtime_error(std::string("Failed to open SDL audio device: ") + SDL_GetError());
   }
 }
@@ -296,24 +271,13 @@ int SdlAudioRenderer::channels() const noexcept {
 }
 
 void SdlAudioRenderer::setVolume(float v) noexcept {
-  const float clamped = std::isnan(v) ? 0.0f : std::clamp(v, 0.0f, 1.0f);
   if (impl_)
-    impl_->volume.store(clamped, std::memory_order_relaxed);
+    impl_->volume.store(internal::clampAudioVolume(v), std::memory_order_relaxed);
 }
 float SdlAudioRenderer::volume() const noexcept {
   return impl_ ? impl_->volume.load(std::memory_order_relaxed) : 1.0f;
 }
 void SdlAudioRenderer::applyVolumeS16(std::span<int16_t> samples, float v) noexcept {
-  const float gain = std::isnan(v) ? 0.0f : std::clamp(v, 0.0f, 1.0f);
-  if (gain >= 1.0f)
-    return;
-  if (gain <= 0.0f) {
-    std::fill(samples.begin(), samples.end(), int16_t{0});
-    return;
-  }
-  for (int16_t& s : samples) {
-    const long scaled = std::lround(static_cast<double>(s) * static_cast<double>(gain));
-    s = static_cast<int16_t>(std::clamp<long>(scaled, -32768L, 32767L));
-  }
+  internal::applyVolumeS16(samples, v);
 }
 }  // namespace iptv::renderer
