@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "iptv/renderer/nv12_layout.hpp"
+
 namespace iptv::renderer {
 
 YuvTextureManager::YuvTextureManager() = default;
@@ -21,6 +23,7 @@ void YuvTextureManager::release() noexcept {
   }
   width_ = 0;
   height_ = 0;
+  is_nv12_ = false;
 }
 
 YuvTextureManager::YuvTextureManager(YuvTextureManager&& other) noexcept
@@ -117,7 +120,59 @@ void YuvTextureManager::upload(int width, int height, std::span<const uint8_t> y
   glPixelStorei(GL_UNPACK_ALIGNMENT, prev_alignment);
 }
 
+void YuvTextureManager::uploadNv12(int width, int height, std::span<const uint8_t> y_plane,
+                                   std::span<const uint8_t> uv_plane) {
+  const Nv12PlaneLayout layout = computeNv12PlaneLayout(width, height);
+  if (!layout.valid) {
+    throw std::invalid_argument("Invalid NV12 texture dimensions");
+  }
+  if (y_plane.size() < layout.y_size || uv_plane.size() < layout.uv_size) {
+    throw std::invalid_argument("NV12 plane span size smaller than expected plane dimensions");
+  }
+  if (!isAllocated() || width_ != width || height_ != height || !is_nv12_) {
+    release();
+    glGenTextures(3, textures_);
+    if (textures_[0] == 0 || textures_[1] == 0 || textures_[2] == 0) {
+      release();
+      throw std::runtime_error("Failed to allocate OpenGL NV12 textures");
+    }
+    width_ = width;
+    height_ = height;
+    is_nv12_ = true;
+    for (int i = 0; i < 2; ++i) {
+      glBindTexture(GL_TEXTURE_2D, textures_[i]);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      const GLenum fmt = (i == 0) ? GL_RED : GL_RG;
+      const int w = (i == 0) ? width : layout.uv_width;
+      const int h = (i == 0) ? height : layout.uv_height;
+      glTexImage2D(GL_TEXTURE_2D, 0, fmt, w, h, 0, fmt, GL_UNSIGNED_BYTE, nullptr);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+  }
+  GLint prev_alignment = 4;
+  glGetIntegerv(GL_UNPACK_ALIGNMENT, &prev_alignment);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  glBindTexture(GL_TEXTURE_2D, textures_[0]);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RED, GL_UNSIGNED_BYTE, y_plane.data());
+  glBindTexture(GL_TEXTURE_2D, textures_[1]);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, layout.uv_width, layout.uv_height, GL_RG,
+                  GL_UNSIGNED_BYTE, uv_plane.data());
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, prev_alignment);
+}
+
 void YuvTextureManager::upload(const decoder::DecodedFrame& frame) {
+  if (frame.pixel_format == decoder::PixelFormat::NV12) {
+    const Nv12PlaneViews views = splitNv12Buffer(frame.data, frame.width, frame.height);
+    if (!views.valid) {
+      throw std::invalid_argument("DecodedFrame data size smaller than expected NV12 dimensions");
+    }
+    uploadNv12(frame.width, frame.height, views.y, views.uv);
+    return;
+  }
   const int width = frame.width;
   const int height = frame.height;
   const int chroma_width = (width + 1) / 2;
