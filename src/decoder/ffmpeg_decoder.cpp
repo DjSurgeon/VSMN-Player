@@ -38,11 +38,17 @@ struct FFmpegDecoder::Impl {
   PacketPtr packet;
   int64_t next_pts_ms{0};
   bool end_of_stream{false};
-  explicit Impl(const std::string& codec_hint)
+  HwAccelContext hw_accel;
+  explicit Impl(const std::string& codec_hint, HwAccelMode hw_mode = HwAccelMode::Auto)
       : codec_name(codec_hint),
         codec_context(codec_hint.empty() ? nullptr : openCodecContext(codec_hint)),
         frame(allocateFrameBuffer()),
-        packet(allocatePacketBuffer()) {}
+        packet(allocatePacketBuffer()),
+        hw_accel(probeHardwareDecoder(hw_mode)) {
+    if (hw_accel.isActive() && codec_context && !codec_context->hw_device_ctx) {
+      codec_context->hw_device_ctx = av_buffer_ref(hw_accel.deviceCtx());
+    }
+  }
   void decodePacket(std::span<const uint8_t> compressed_data, std::vector<DecodedFrame>& frames,
                     int64_t pts_us, int64_t dts_us);
 
@@ -210,9 +216,9 @@ FFmpegDecoder::Impl& FFmpegDecoder::requireImpl() {
   return *pimpl_;
 }
 
-FFmpegDecoder::FFmpegDecoder(const std::string& codec_hint) {
+FFmpegDecoder::FFmpegDecoder(const std::string& codec_hint, HwAccelMode hw_accel) {
   try {
-    pimpl_ = std::make_unique<Impl>(codec_hint);
+    pimpl_ = std::make_unique<Impl>(codec_hint, hw_accel);
   } catch (const std::runtime_error& e) {
     throw DecoderException(DecoderError::InvalidCodec, e.what());
   }
@@ -244,6 +250,10 @@ std::vector<DecodedFrame> FFmpegDecoder::flush() {
   std::vector<DecodedFrame> frames;
   impl.drainRemainingFrames(frames);
   return frames;
+}
+
+HwAccelMode FFmpegDecoder::activeHwAccel() const noexcept {
+  return pimpl_ ? pimpl_->hw_accel.activeMode() : HwAccelMode::Off;
 }
 
 CodecInfo FFmpegDecoder::getCodecInfo() const {
