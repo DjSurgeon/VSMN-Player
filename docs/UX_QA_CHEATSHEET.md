@@ -55,3 +55,20 @@
 - **Fullscreen + auto-hide 3s (`#109`):** `F` o doble clic en vídeo alternan fullscreen (`Esc` sale); controles inferiores se ocultan tras 3s sin mover el ratón.
 - **Atajos globales (`#110`):** `Space` (Play/Pause), `M` (Mute/Unmute), `Up`/`Down` (Volumen ±5%), `PgUp`/`PgDn` (Canal siguiente/anterior circular), desactivados automáticamente al escribir en inputs.
 - **Pestañas `All` / `Groups` / `Favorites` + persistencia (`#111`–`#112`):** Botón `*`/`o` por canal guardado atómicamente en `~/.config/vsmn-player/favorites.json` (**328/328 PASS** en ASan/LSan).
+
+---
+
+## Actualización UX (31/12/2026 — Week 6 Completa `#113`–`#125`)
+
+- **Sesión persistente y configuración extensible (`#113`):** `~/.config/vsmn-player/config.json` (`schema_version=1`, MRU `<= 10`, arranque sin argumentos `./run_player.sh` restaurando última sesión).
+- **Selectores Quality & Audio (`#114`):** Dropdowns HLS (`Auto`/`1080p`/`720p`) y pista de audio en barra de controles.
+- **Buffering spinner + `Reconnect` (`#115`):** Overlay no bloqueante durante `Loading`/stall y botón `Reconnect` tras `Error` o `>= 4s` sin frames.
+- **Splitter redimensionable + auto-scroll (`#116`):** Ancho de panel lateral arrastrable (`[200, 500]px`, persistido en `config.json`) y centrado automático al canal activo.
+- **Ficheros `.m3u`/`.m3u8` locales + `Refresh` (`#117`):** Validación de ruta local legible y botón `Refresh` junto a `Load`.
+- **OSD 1.5s + Dark/Light Theme (`#118`):** Badge translúcido con fade-out en shortcuts (`Volume`/`Muted`/`CH:`) y botón `Theme` persistido en `config.json`.
+- **Arquitectura `AppHost` sin parpadeo (`#120`–`#121`):** Ventana GLFW + `GuiSession` persistentes entre cambios de canal y `Play -> Stop -> Play`.
+- **Hardware Probe + NV12 Zero-Copy + Auditoría Lock-Free (`#122`–`#124`):** Fallback CPU silencioso (`AVHWDeviceContext`), `NV12` 4K (`9.4 ns/frame` vs `1.69 ms/frame` CPU copy en `reports/benchmark_nv12_4k.md`) y `0 std::mutex` en hot paths (`reports/audit_lockfree_hotpaths.md`).
+- **Soak Test Headless 5 min (`#125`):**
+  - **RTVE La 1 (`la1_main_dvr.m3u8`):** `300s`, `7,591` frames, `25.32 FPS` (`25.1`–`25.4`), `|SyncErr|` avg `20.1ms` / max `21ms`, `0` underruns, `0` DropB (**PASS**).
+  - **Free-TV `.m3u8` (`2,041` canales):** Carga zero-copy instantánea (**PASS**).
+  - **Hallazgo QA (registrado en Week 7):** Streams caídos/geo-bloqueados esperan en silencio sin log de código HTTP en `stderr`.
