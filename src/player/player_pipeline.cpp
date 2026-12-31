@@ -36,10 +36,8 @@ extern "C" {
 #include "iptv/renderer/sdl_audio_renderer.hpp"
 namespace iptv::player {
 using iptv::ConcurrentQueue;
-using iptv::decoder::FFmpegAudioDecoder;
 using iptv::decoder::FFmpegDecoder;
 using iptv::demux::DemuxedPacket;
-using iptv::demux::TsDemuxer;
 using iptv::network::HttpClient;
 using iptv::network::NetworkComponent;
 using iptv::network::NetworkConfig;
@@ -96,9 +94,9 @@ void PlayerPipeline::stop() {
     pimpl_->video_decode_thread_.join();
   if (pimpl_->timer_thread_.joinable())
     pimpl_->timer_thread_.join();
-  if (pimpl_->config_.host) {
-    pimpl_->config_.host->updateSessionHooks({});
-    pimpl_->config_.host->setState(AppHostState::Idle);
+  if (auto* h = pimpl_->config_.host) {
+    h->updateSessionHooks({});
+    h->setState(AppHostState::Idle);
   }
   iptv::network::shutdown();
 }
