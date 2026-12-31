@@ -136,3 +136,16 @@ For recruiters or developers wanting to look under the hood:
 ## 🤝 Contributing
 
 We welcome contributions! Please see our [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct, branching strategy, and pull request process.
+
+---
+
+## Week 6: IPTVnator UX Parity & Architecture Hardening (COMPLETE)
+
+- **Flicker-Free `AppHost` (`#120`–`#121`):** Persistent GLFW/OpenGL window + `GuiSession` across channel zapping and `Play -> Stop -> Play`.
+- **UX Parity (`#109`–`#118`):** Fullscreen (`F`/`Esc` + 3s auto-hide), global shortcuts (`Space`, `M`, `Up/Down`, `PgUp/PgDn`), `All`/`Groups`/`Favorites` tabs, atomic `favorites.json` and `config.json`, HLS Quality & Audio selectors, buffering spinner + `Reconnect`, resizable splitter, local `.m3u` + `Refresh`, 1.5s OSD + Dark/Light theme.
+- **4K & Lock-Free Hardening (`#119`, `#122`–`#125`):** `AVHWDeviceContext` probe with CPU fallback, zero-copy `NV12` (`9.4 ns/frame` vs `1.69 ms/frame` CPU copy in `reports/benchmark_nv12_4k.md`), `0 std::mutex` on audio/render/GUI hot paths (`reports/audit_lockfree_hotpaths.md`), 5-min RTVE La 1 soak (`7,591` frames, `|SyncErr| <= 21ms`, `0` underruns), and **CI - Linux 7/7 GREEN** (`356/356` ASan/LSan PASS, TSan `0` races).
+
+## Roadmap: Where We Are Going
+
+- **Week 7 (`#126`–`#134` — Target `500+` Tests):** Dead-stream HTTP diagnostics & fail-fast, mid-stream drop recovery, persistence TSan crash-safety, 20-cycle RSS ceiling soak, `320x240` to `4K` GUI matrix, CI flake-check (`--repeat until-fail:3`), and `player/`/`demux/`/`network/` fuzz batteries (`reports/coverage_gap_audit.md`).
+- **Week 8 (`#135`–`#139` — Android NDK `arm64-v8a`):** Hexagonal `IVideoSink`/`IAudioSink` ports (`-DIPTV_CORE_ONLY=ON`; only 14 desktop files in `src/`, 0 in `include/`), Android NDK Conan 2.0 toolchain, `HwAccelMode::MediaCodec`, `Oboe/AAudio` + `EGL/GLES 3.0`, and thin JNI + Jetpack Compose MVP.
