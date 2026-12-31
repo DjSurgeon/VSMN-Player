@@ -17,6 +17,7 @@
 #include "internal/pipeline_demux_workers.hpp"
 #include "internal/pipeline_gui_bridge.hpp"
 #include "internal/url_resolver.hpp"
+#include "iptv/player/app_host.hpp"
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -95,6 +96,10 @@ void PlayerPipeline::stop() {
     pimpl_->video_decode_thread_.join();
   if (pimpl_->timer_thread_.joinable())
     pimpl_->timer_thread_.join();
+  if (pimpl_->config_.host) {
+    pimpl_->config_.host->updateSessionHooks({});
+    pimpl_->config_.host->setState(AppHostState::Idle);
+  }
   iptv::network::shutdown();
 }
 void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
@@ -123,17 +128,19 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
     impl->audio_renderer_ = std::make_unique<SdlAudioRenderer>(48000, 2);
   } catch (...) {
   }
-  if (!cfg.headless) {
+  if (cfg.host == nullptr && !cfg.headless) {
     try {
       impl->gl_renderer_ =
           std::make_unique<OpenGLRenderer>(cfg.window_width, cfg.window_height, false, false, true);
-      internal::attachPipelineGui(internal::PipelineGuiContext{
-          *impl->gl_renderer_, impl->audio_renderer_.get(), cfg, impl->paused_, stop_flag,
-          impl->next_url_mtx_, impl->pending_next_url_, [&impl]() { impl->video_buffer_.abort(); },
-          [this]() { return this->getStats(); }});
     } catch (...) {
       cfg.headless = true;
     }
+  }
+  if (cfg.host != nullptr || impl->gl_renderer_) {
+    internal::attachPipelineGui(internal::PipelineGuiContext{
+        impl->gl_renderer_.get(), impl->audio_renderer_.get(), cfg, impl->paused_, stop_flag,
+        impl->next_url_mtx_, impl->pending_next_url_, [&impl]() { impl->video_buffer_.abort(); },
+        [this]() { return this->getStats(); }});
   }
   std::cout << "[mode] " << (cfg.headless ? "HEADLESS" : "WINDOWED (OpenGL)")
             << " | Target: " << cfg.url << "\n";
@@ -201,15 +208,17 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
   size_t fr = 0, lfr = 0;
   ClockPacer cp(100, 10000);
   while (!stop_flag.load(std::memory_order_acquire)) {
-    if (impl->gl_renderer_ && impl->gl_renderer_->shouldClose()) {
+    if ((cfg.host && !cfg.host->isWindowOpen()) ||
+        (impl->gl_renderer_ && impl->gl_renderer_->shouldClose())) {
       stop_flag.store(true, std::memory_order_release);
       impl->video_buffer_.abort();
       break;
     }
     if (impl->paused_.load(std::memory_order_acquire)) {
-      if (!cfg.headless && impl->gl_renderer_) {
+      if (cfg.host)
+        cfg.host->presentIdleFrame();
+      else if (!cfg.headless && impl->gl_renderer_)
         impl->gl_renderer_->presentOverlayFrame();
-      }
       std::this_thread::sleep_for(std::chrono::milliseconds(16));
       continue;
     }
@@ -230,7 +239,10 @@ void PlayerPipeline::run(std::atomic<bool>& stop_flag) {
       continue;
     if (dc.wait_ms > 0 && !cp.wait(dc.wait_ms, stop_flag))
       break;
-    if (!cfg.headless && impl->gl_renderer_ && impl->gl_renderer_->isContextActive()) {
+    if (cfg.host) {
+      cfg.host->presentFrame(std::move(f));
+      fr++;
+    } else if (!cfg.headless && impl->gl_renderer_ && impl->gl_renderer_->isContextActive()) {
       impl->gl_renderer_->render(std::move(f));
       fr++;
     } else {
