@@ -1,6 +1,7 @@
 #include "pipeline_gui_bridge.hpp"
 
 #include "iptv/gui/gui_session.hpp"
+#include "iptv/player/app_host.hpp"
 #include "iptv/renderer/opengl_renderer.hpp"
 #include "iptv/renderer/sdl_audio_renderer.hpp"
 
@@ -70,8 +71,12 @@ void attachPipelineGui(PipelineGuiContext ctx) {
       c->audio_renderer->play();
     }
   };
-  gui::attachGuiOverlay(c->gl_renderer, c->config.url, c->config.window_width,
-                        c->config.window_height, std::move(hooks));
+  if (c->config.host != nullptr) {
+    c->config.host->updateSessionHooks(std::move(hooks));
+  } else if (c->gl_renderer != nullptr) {
+    gui::attachGuiOverlay(*c->gl_renderer, c->config.url, c->config.window_width,
+                          c->config.window_height, std::move(hooks));
+  }
 }
 
 }  // namespace iptv::player::internal
