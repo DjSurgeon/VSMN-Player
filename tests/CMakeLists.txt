@@ -65,6 +65,7 @@ add_executable(unit_tests
     unit/renderer/test_shader_program.cpp
     unit/renderer/test_yuv_texture_manager.cpp
     unit/renderer/test_nv12_upload.cpp
+    unit/renderer/test_hot_path_lockfree_tsan.cpp
     unit/renderer/test_sdl_audio_renderer.cpp
     unit/renderer/test_audio_ring_buffer.cpp
     unit/renderer/test_audio_video_sync_stress.cpp
