@@ -176,3 +176,4 @@
   - **#125 `[P6-17]`):** Soak test headless `5 min`: RTVE La 1 **PASS** (`7,591` frames, `25.32 FPS`, `|SyncErr| <= 21ms`, `0` underruns, `0` DropB); `UX_QA_CHEATSHEET.md` actualizado.
 - **Métricas finales Week 6:** **356/356 PASS** en ASan/LSan (`0` leaks, `0` UB), **TSan 0 data races**, Release `0` warnings.
 - **Próximo paso:** Week 7 (`[W7-01]` logging HTTP + fail-fast en streams caídos).
+- **CI & Roadmap Closeout (`2026-12-31`):** `CI - Linux` (`52988786713`) **7/7 GREEN** en `origin/develop` (`86b6e18`); auditoría Fase 0 (`587e588`, `reports/coverage_gap_audit.md`) confirmó solo `14` archivos desktop en `src/` (`0` en `include/`); creados milestones **Week 7** (`#126`–`#134`, rumbo a `500+` tests) y **Week 8** (`#135`–`#139`, Android NDK `arm64-v8a`); GitHub Pages (`docs/index.md`) y `README.md` sincronizados.
