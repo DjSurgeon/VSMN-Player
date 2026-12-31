@@ -16,7 +16,7 @@ class SdlAudioRenderer;
 namespace iptv::player::internal {
 
 struct PipelineGuiContext {
-  renderer::OpenGLRenderer& gl_renderer;
+  renderer::OpenGLRenderer* gl_renderer{nullptr};
   renderer::SdlAudioRenderer* audio_renderer{nullptr};
   const PlayerConfig& config;
   std::atomic<bool>& paused;
