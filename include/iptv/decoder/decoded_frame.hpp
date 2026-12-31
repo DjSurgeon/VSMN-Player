@@ -32,6 +32,7 @@ enum class MediaType : uint8_t {
  */
 enum class PixelFormat : uint8_t {
   YUV420P,  ///< Planar 8-bit YUV 4:2:0: Y plane, then U plane, then V plane.
+  NV12,     ///< Semi-planar 8-bit YUV 4:2:0: Y plane followed by interleaved UV plane.
   RGB24,    ///< Packed 8-bit R, G, B triples.
   Unknown,  ///< Undetermined layout.
 };
