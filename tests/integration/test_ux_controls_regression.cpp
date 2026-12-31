@@ -14,6 +14,7 @@
 #include "iptv/gui/channel_switch_controller.hpp"
 #include "iptv/gui/playback_controls_bar.hpp"
 #include "iptv/gui/ui_command_dispatcher.hpp"
+#include "iptv/player/app_host.hpp"
 #include "iptv/player/player_pipeline.hpp"
 #include "iptv/renderer/sdl_audio_renderer.hpp"
 
@@ -218,4 +219,28 @@ TEST(UxControlsRegressionTest, ConcurrentVolumeAndSwitchUnderTsan) {
   t1.join();
   t2.join();
   reader.join();
+}
+
+TEST(UxControlsRegressionTest, PersistentAppHostSurvivesConsecutiveStreamSessionsWithoutClose) {
+  iptv::player::AppHostConfig host_cfg;
+  host_cfg.headless = true;
+  iptv::player::AppHost host(host_cfg);
+  ASSERT_TRUE(host.isWindowOpen());
+
+  for (const char* path : {"/ch1.m3u8", "/ch2.m3u8"}) {
+    iptv::player::PlayerConfig cfg;
+    cfg.url = std::string("http://127.0.0.1:1") + path;
+    cfg.headless = true;
+    cfg.duration_sec = 1;
+    cfg.timeout_ms = 200;
+    cfg.host = &host;
+    std::atomic<bool> stop_flag{false};
+    iptv::player::PlayerPipeline pipeline(cfg);
+    stop_flag.store(true, std::memory_order_release);
+    pipeline.run(stop_flag);
+    EXPECT_TRUE(host.isWindowOpen());
+    EXPECT_EQ(host.state(), iptv::player::AppHostState::Idle);
+  }
+  host.close();
+  EXPECT_FALSE(host.isWindowOpen());
 }
