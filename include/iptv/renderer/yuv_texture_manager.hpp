@@ -91,6 +91,9 @@ class YuvTextureManager {
    */
   void upload(int width, int height, std::span<const uint8_t> y_plane,
               std::span<const uint8_t> u_plane, std::span<const uint8_t> v_plane);
+  void uploadNv12(int width, int height, std::span<const uint8_t> y_plane,
+                  std::span<const uint8_t> uv_plane);
+  [[nodiscard]] bool isNv12Active() const noexcept { return is_nv12_; }
 
   /**
    * @brief Binds Y, U, V textures to consecutive texture units starting from base_unit.
@@ -153,5 +156,6 @@ class YuvTextureManager {
    * @brief Height of the texture in pixels. Initialized to zero.
    */
   int height_{0};
+  bool is_nv12_{false};
 };
 }  // namespace iptv::renderer
