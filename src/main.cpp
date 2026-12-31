@@ -11,6 +11,7 @@
 #include "iptv/gui/config_store.hpp"
 #include "iptv/gui/m3u_channel_parser.hpp"
 #include "iptv/network/http_client.hpp"
+#include "iptv/player/app_host.hpp"
 #include "iptv/player/player_pipeline.hpp"
 
 namespace {
@@ -74,7 +75,17 @@ int main(int argc, char* argv[]) {
     iptv::gui::recordRecentPlaylist(app_cfg, initial_source);
     iptv::gui::saveAppConfig(cfg_path, app_cfg);
     tryLoadPlaylist(config, initial_source);
-    while (!g_stop_flag.load(std::memory_order_acquire)) {
+    iptv::player::AppHostConfig host_cfg;
+    host_cfg.width = config.window_width;
+    host_cfg.height = config.window_height;
+    host_cfg.headless = config.headless;
+    host_cfg.initial_url = config.url;
+    host_cfg.debug_overlay = config.debug_overlay;
+    host_cfg.initial_channels = config.initial_channels;
+    host_cfg.initial_channel_index = config.initial_channel_index;
+    iptv::player::AppHost host(std::move(host_cfg));
+    config.host = &host;
+    while (!g_stop_flag.load(std::memory_order_acquire) && host.isWindowOpen()) {
       iptv::player::PlayerPipeline pipeline(config);
       pipeline.run(g_stop_flag);
       auto next_url = pipeline.takeNextUrl();
