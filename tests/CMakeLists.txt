@@ -50,6 +50,7 @@ add_executable(unit_tests
     unit/decoder/aac_source.cpp
     unit/decoder/test_ffmpeg_audio_decoder.cpp
     unit/decoder/test_ffmpeg_decoder.cpp
+    unit/decoder/test_hw_accel.cpp
     unit/decoder/test_pts_ordering.cpp
     unit/decoder/test_ffmpeg_frame_extractor.cpp
     unit/decoder/test_ffmpeg_frame_extractor.cpp
