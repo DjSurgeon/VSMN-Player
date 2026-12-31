@@ -164,3 +164,15 @@
   - **#118 `[P6-10]` (`1bfe5a2..7037c4b`):** Badge OSD translúcido (`1.5s`, fade-out `0.3s`) en atajos de volumen/canal + toggle tema `Dark`/`Light` persistido en `config.json` (`osd_overlay.cpp`, `75 LOC`).
 - **Métricas verificadas:** **343/343 tests PASS** en Release y ASan/LSan (`0` leaks, `0` warnings, `clang-format --Werror --dry-run` verde, todos los módulos `<= 300 LOC`).
 - **Próximo paso:** `#119` `[P6-11]`.
+
+## 2026-12-31 — Week 6 Complete (#119–#125) & 5-Min Live Soak QA
+- **Week 6 — IPTVnator UX Parity & Architecture Hardening (`17/17` COMPLETE):**
+  - **#119 `[P6-11]` (`0eaa56d..22fb40c`):** Refactor `sdl_audio_renderer.cpp` (`319 -> 283 LOC <= 300`) extrayendo `pcm_volume.hpp` y `sdl_audio_init.hpp`.
+  - **#120 `[P6-12]` (`941f184..4a4a84b`):** `AppHost` persistente (`app_host.{hpp,cpp}`, `201 LOC <= 300`) con modo headless y hot-swap thread-safe de hooks.
+  - **#121 `[P6-13]` (`de91a1a..10fee8f`):** `PlayerPipeline` desacoplado de `AppHost` (`300 LOC <= 300`) + `AppHost` elevado fuera del `while` en `main.cpp` (zapping sin parpadeo).
+  - **#122 `[P6-14]` (`8c26acb..48f89c1`):** Módulo RAII `hw_accel.{hpp,cpp}` (`VAAPI`/`CUDA`/`VideoToolbox` con fallback CPU silencioso) integrado en `FFmpegDecoder`.
+  - **#123 `[P6-15]` (`0982a28..ac3abe5`):** `PixelFormat::NV12` + `nv12_layout.hpp` zero-copy + `YuvTextureManager::uploadNv12` (`GL_RED` + `GL_RG`) + Chaos Monkey (2,000 iter) + Benchmark 4K 60fps (`9.4 ns/frame` vs `1.69 ms/frame` CPU copy en `reports/benchmark_nv12_4k.md`).
+  - **#124 `[P6-16]` (`21786c7..5d467ef`):** Auditoría lock-free (`0 std::mutex` en audio/render/GUI hot paths en `reports/audit_lockfree_hotpaths.md`) + test de estrés TSan 4 hilos × 2,000 iteraciones (`0` data races).
+  - **#125 `[P6-17]`):** Soak test headless `5 min`: RTVE La 1 **PASS** (`7,591` frames, `25.32 FPS`, `|SyncErr| <= 21ms`, `0` underruns, `0` DropB); `UX_QA_CHEATSHEET.md` actualizado.
+- **Métricas finales Week 6:** **356/356 PASS** en ASan/LSan (`0` leaks, `0` UB), **TSan 0 data races**, Release `0` warnings.
+- **Próximo paso:** Week 7 (`[W7-01]` logging HTTP + fail-fast en streams caídos).
