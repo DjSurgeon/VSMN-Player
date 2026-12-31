@@ -64,8 +64,12 @@ TEST(PlaylistUrlInputTest, AcceptsExistingLocalM3uAndM3u8Files) {
 
   const auto f1 = dir / "channels.m3u";
   const auto f2 = dir / "LIVE.M3U8";
-  { std::ofstream(f1, std::ios::binary) << "#EXTM3U\n"; }
-  { std::ofstream(f2, std::ios::binary) << "#EXTM3U\n"; }
+  {
+    std::ofstream(f1, std::ios::binary) << "#EXTM3U\n";
+  }
+  {
+    std::ofstream(f2, std::ios::binary) << "#EXTM3U\n";
+  }
 
   const auto r1 = iptv::gui::validatePlaylistUrlInput("  " + f1.string() + "  ");
   EXPECT_TRUE(r1.valid);
@@ -85,7 +89,9 @@ TEST(PlaylistUrlInputTest, RejectsMissingLocalFileDirectoryAndNonM3uExtension) {
   std::filesystem::create_directories(dir, ec);
 
   const auto txt = dir / "notes.txt";
-  { std::ofstream(txt, std::ios::binary) << "hello"; }
+  {
+    std::ofstream(txt, std::ios::binary) << "hello";
+  }
 
   EXPECT_FALSE(iptv::gui::validatePlaylistUrlInput((dir / "missing.m3u").string()).valid);
   EXPECT_FALSE(iptv::gui::validatePlaylistUrlInput(dir.string()).valid);
