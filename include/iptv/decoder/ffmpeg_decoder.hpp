@@ -8,6 +8,7 @@
 
 #include "iptv/decoder/codec_info.hpp"
 #include "iptv/decoder/decoded_frame.hpp"
+#include "iptv/decoder/hw_accel.hpp"
 
 namespace iptv::decoder {
 
@@ -30,7 +31,7 @@ class FFmpegDecoder {
    * codec detection from the bitstream.
    * @throws DecoderException if the codec cannot be found or opened, or if auto-detection fails.
    */
-  explicit FFmpegDecoder(const std::string& codec_hint);
+  explicit FFmpegDecoder(const std::string& codec_hint, HwAccelMode hw_accel = HwAccelMode::Auto);
 
   ~FFmpegDecoder();
 
@@ -69,6 +70,7 @@ class FFmpegDecoder {
    */
   std::vector<DecodedFrame> flush();
   CodecInfo getCodecInfo() const;
+  [[nodiscard]] HwAccelMode activeHwAccel() const noexcept;
 
  private:
   struct Impl;
