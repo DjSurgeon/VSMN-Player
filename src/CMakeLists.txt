@@ -5,6 +5,7 @@ find_package(ffmpeg REQUIRED)
 add_library(iptv_core STATIC
     decoder/ffmpeg_audio_decoder.cpp
     decoder/ffmpeg_decoder.cpp
+    decoder/hw_accel.cpp
     decoder/internal/ffmpeg_buffers.cpp
     decoder/internal/ffmpeg_frame_extractor.cpp
     network/http_client.cpp
