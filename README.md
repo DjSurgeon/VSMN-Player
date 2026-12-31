@@ -67,7 +67,7 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - Late video frame dropping and pre-buffer coordination inside `PlayerPipeline`.
 
 ### Rigorous Verification & Metrics (`v1.0-week5`)
-- **343/343** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
+- **356/356** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
 - **RSS Backpressure:** Bounded `ConcurrentQueue` + `PtsFrameBuffer` reduced Peak RSS by 41%–83% (RTVE La 1: `611.2 MB -> 100.8 MB`, TV3: `832.3 MB -> 153.7 MB`).
 - **HLS Demuxed Audio (RFC 8216):** Parallel `#EXT-X-MEDIA:TYPE=AUDIO` download, consecutive ID3v2 skipping, ADTS AAC probing, `com.apple.streaming.transportStreamTimestamp` PTS extraction, and `DEFAULT=YES` muxed audio handling.
 - **Pipe Headers:** `|User-Agent=|Referer=` URL support with strict anti-CRLF sanitization.
@@ -80,7 +80,7 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - **Dear ImGui 1.91.5 + Shared OpenGL3/GLFW Loop**: Conan 2.0 integration (`imgui_backends`, 0 vendored files), move-only RAII + Pimpl `ImGuiOverlay`, and single-pass `video quad -> ImGui -> glfwSwapBuffers` rendering.
 - **Interactive Controls & Channel Browser**: `PlaybackControlsBar` (Play/Pause/Stop/Volume/Mute), `ChannelListPanel` (`ImGuiListClipper` for 5,000+ channels), `PlaylistUrlInput` (validating & preserving `|User-Agent=|Referer=`), live `TelemetryStatusBar` (`FPS`, `SyncErr`, `Underruns`, `DropB`, bitrate, codecs), and non-blocking `ErrorNotification` toast.
 - **Zapping & Concurrency**: Atomic generation-based `ChannelSwitchController` + `UiCommandDispatcher` achieving **`p50 = 0.184 µs | p95 = 0.407 µs | p99 = 0.603 µs`** across 10,000 switches on 5,000 channels (vs `< 1,000 µs` market IPTV control-plane target).
-- **Local Sanitizer Gate**: `./scripts/test-sanitizers.sh --asan|--tsan|--all` — **`343/343` PASS** under ASan/LSan (0 leaks) and `3/3` PASS under TSan on `ChannelSwitchStressTest` (0 data races).
+- **Local Sanitizer Gate**: `./scripts/test-sanitizers.sh --asan|--tsan|--all` — **`356/356` PASS** under ASan/LSan (0 leaks) and `3/3` PASS under TSan on `ChannelSwitchStressTest` (0 data races).
 
 - **Optional Debug HUD (`--debug`):** Telemetry overlay is hidden by default for a clean viewer UI; pass `--debug` to `./run_player.sh <url> --debug` to display live FPS/SyncErr/codecs.
 ## 🏗️ Architecture Overview (Phase 5: FFmpeg Decoders & Subsystem Integration Completed)
@@ -106,7 +106,7 @@ graph TD;
 |--------|------------|---------------|
 | **Language** | `C++20` | Leverages modern concepts, smart pointers, `std::jthread`, and `std::stop_token`. |
 | **Build System** | `CMake` + `Conan 2.0` | Industry standard. Guarantees reproducible builds across Linux/macOS/Windows. |
-| **Testing** | `GTest` + `gcovr` | 343/343 unit & integration tests plus 15-min Chaos Soak (268/268). |
+| **Testing** | `GTest` + `gcovr` | 356/356 unit & integration tests plus 15-min Chaos Soak (268/268). |
 | **Sanitizers** | `ASan`, `TSan`, `UBSan` | Memory leaks, Data Races, and Undefined Behavior are blocked at CI level. |
 | **Decoders** | `FFmpeg (libavcodec)` | Integrated via Conan, H.264/MPEG-4/AAC decoding, dynamic `SwrContext` resampling. |
 | **Renderers** | `OpenGL 3.3` + `SDL2` | Zero-copy YUV420P GLSL rendering and thread-safe PCM audio playback (`ClockPacer` sync). |
