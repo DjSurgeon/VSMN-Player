@@ -197,3 +197,7 @@ Completed all 9 issues in Milestone **Week 7 - Resilience, Memory & E2E Hardenin
 | `#134` `[W7-09]` | `network/` HTTP redirect, status, header & concurrency matrix | +25 | `301/302/307/308`+loop, `204..503`+retry, headers, timeout, `stop_token`, 4-thread TSan |
 
 **Next Milestone:** Week 8 — Android NDK (`arm64-v8a`) Portability (`#135`–`#139`).
+
+**CI & Next Milestone Verification (EOD 2027-01-02):**
+- `CI - Linux` (`run 53285684124`, commit `29d1c5b`): **7/7 GREEN** (`480/480` clang+gcc ASan/LSan/UBSan, 3x TSan flake-check `0` races, `gcovr --fail-under-line 60` PASS, Release Build PASS).
+- Planned **Milestone #13 (`Week 7.5 - Open-Source Governance & Repo Hardening`, `#140`–`#152`)** covering MIT/CoC/SECURITY, CODEOWNERS, YAML Issue Forms, strict Branch Protection Rulesets, Google C++ style gates, Doxygen + GitHub Pages product showcase, LinkedIn launch kit, FFmpeg LGPL `THIRD_PARTY_LICENSES.md`, `PRIVACY.md`, and IPTV neutral-player disclaimer.
