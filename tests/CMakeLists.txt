@@ -29,6 +29,7 @@ add_executable(unit_tests
     unit/gui/test_favorites_store.cpp
     unit/gui/test_config_store.cpp
     unit/gui/test_persistence_resilience.cpp
+    unit/gui/test_gui_ux_invariants_e2e.cpp
     unit/gui/test_loading_overlay.cpp
     unit/gui/test_osd_overlay.cpp
     unit/player/test_app_host.cpp
