@@ -53,7 +53,7 @@ void PlaybackOrchestrator::stop() {
  */
 void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
                                         const std::string& master_url) {
-  auto master_opt = fetchMasterPlaylist(master_url);
+  auto master_opt = fetchMasterPlaylist(stop_token, master_url);
   if (!master_opt) {
     return;
   }
@@ -112,9 +112,9 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
  * @brief Downloads and validates the master playlist.
  */
 std::optional<network::ParsedPlaylistBundle> PlaybackOrchestrator::fetchMasterPlaylist(
-    const std::string& master_url) {
-  auto master_bundle_opt =
-      fetchPlaylistWithRetry(*network_, master_url, error_mutex_, last_error_, fatal_error_);
+    const std::stop_token& stop_token, const std::string& master_url) {
+  auto master_bundle_opt = fetchPlaylistWithRetry(*network_, master_url, error_mutex_, last_error_,
+                                                  fatal_error_, stop_token);
   if (!master_bundle_opt) {
     return std::nullopt;
   }
