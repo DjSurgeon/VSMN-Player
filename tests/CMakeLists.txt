@@ -62,6 +62,8 @@ add_executable(unit_tests
     unit/network/test_network_component.cpp
     unit/player/test_playback_orchestrator.cpp
     unit/player/test_stream_error_policy.cpp
+    unit/player/test_app_host_deep.cpp
+    unit/player/test_player_components_deep.cpp
     unit/renderer/test_pts_frame_buffer.cpp
     unit/renderer/test_renderer_dependencies.cpp
     unit/renderer/test_opengl_renderer.cpp
