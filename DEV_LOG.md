@@ -177,3 +177,23 @@
 - **Métricas finales Week 6:** **356/356 PASS** en ASan/LSan (`0` leaks, `0` UB), **TSan 0 data races**, Release `0` warnings.
 - **Próximo paso:** Week 7 (`[W7-01]` logging HTTP + fail-fast en streams caídos).
 - **CI & Roadmap Closeout (`2026-12-31`):** `CI - Linux` (`52988786713`) **7/7 GREEN** en `origin/develop` (`86b6e18`); auditoría Fase 0 (`587e588`, `reports/coverage_gap_audit.md`) confirmó solo `14` archivos desktop en `src/` (`0` en `include/`); creados milestones **Week 7** (`#126`–`#134`, rumbo a `500+` tests) y **Week 8** (`#135`–`#139`, Android NDK `arm64-v8a`); GitHub Pages (`docs/index.md`) y `README.md` sincronizados.
+
+---
+
+## 2027-01-02 — Week 7 Closeout: Resilience, Memory & E2E Hardening (9/9 CLOSED, 480/480 Tests)
+
+Completed all 9 issues in Milestone **Week 7 - Resilience, Memory & E2E Hardening** (`#126`–`#134`), growing the automated suite from **356 -> 480 tests** (+124 high-signal unit, integration, RSS soak, chaos monkey, and fuzz tests) with 100% triple sanitizer verification (Release + ASan/LSan/UBSan + TSan).
+
+| Issue | Scope | Tests Added | Key Outcome |
+| :--- | :--- | :---: | :--- |
+| `#126` `[W7-01]` | `stream_error_policy` HTTP diagnostics & fail-fast | +12 | Fatal `401/403/404/410` fail-fast; transient `5xx`/network backoff (`200ms..2000ms`) |
+| `#127` `[W7-02]` | Mid-stream drop recovery over `httplib::Server` | +6 | Caught & fixed real `stop_token` propagation bug in `fetchMasterPlaylist` (`21.4s -> 3.5s`) |
+| `#128` `[W7-03]` | Persistence crash-safety (`config_store` + `favorites_store`) | +10 | v0/v99 schema, truncated JSON, orphan `.tmp`, 1,000-iter Chaos Monkey, 4-thread TSan |
+| `#129` `[W7-04]` | Memory RSS ceiling soak (`/proc/self/statm`) | +4 | 20-cycle `AppHost` zapping RSS delta `3.43 MB < 15 MB`, 0 leaks |
+| `#130` `[W7-05]` | GUI/UX E2E invariants (`320x240` to `4K`) | +12 | 5,000 channels/100 groups, shortcuts, fullscreen, OSD/theme, 3,000-iter Chaos Monkey |
+| `#131` `[W7-06]` | CI strict 3x TSan flake-check + coverage gate | — | `--repeat until-fail:3` (no `|| true`) + `gcovr --fail-under-line 60` + `--flake` script |
+| `#132` `[W7-07]` | `player/` deep unit suite (`AppHost` + components) | +30 | Full lifecycle, move semantics, hook swaps, `StreamRetryTracker` boundaries |
+| `#133` `[W7-08]` | `demux/` TS/ID3v2/ADTS fuzz & edge-case battery | +25 | Truncated/corrupt TS, synchsafe ID3v2, ADTS zero-len, 5,000-iter Chaos Monkey |
+| `#134` `[W7-09]` | `network/` HTTP redirect, status, header & concurrency matrix | +25 | `301/302/307/308`+loop, `204..503`+retry, headers, timeout, `stop_token`, 4-thread TSan |
+
+**Next Milestone:** Week 8 — Android NDK (`arm64-v8a`) Portability (`#135`–`#139`).
