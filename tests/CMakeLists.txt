@@ -12,6 +12,7 @@ find_package(httplib REQUIRED)
 add_executable(unit_tests
     unit/test_sanity.cpp
     unit/demux/test_ts_demuxer.cpp
+    unit/demux/test_ts_demuxer_fuzz.cpp
     unit/gui/test_gui_state.cpp
     unit/gui/test_imgui_overlay.cpp
     unit/gui/test_gui_layout.cpp
@@ -48,6 +49,7 @@ add_executable(unit_tests
     unit/concurrency/test_concurrent_queue_cancellation.cpp
     unit/concurrency/test_concurrent_queue_stress.cpp
     unit/demux/test_ts_demuxer.cpp
+    unit/demux/test_ts_demuxer_fuzz.cpp
     unit/decoder/mpeg4_source.cpp
     unit/decoder/aac_source.cpp
     unit/decoder/test_ffmpeg_audio_decoder.cpp
