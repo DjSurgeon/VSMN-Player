@@ -37,12 +37,23 @@ main() {
     --tsan)
       run_sanitizer "TSan" "/workspace/build/tsan" "-fsanitize=thread -g"
       ;;
+    --flake)
+      bdir="/workspace/build/tsan"
+      if [ ! -d "$bdir" ]; then
+        cmake -B "$bdir" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_CXX_FLAGS="-fsanitize=thread -g" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread -g"
+      fi
+      cmake --build "$bdir" -j"$(nproc)"
+      SDL_AUDIODRIVER=dummy TSAN_OPTIONS="halt_on_error=1:suppressions=/workspace/tsan_suppressions.txt" \
+        ctest --test-dir "$bdir" --repeat until-fail:3 --output-on-failure \
+        -R "HotPathLockFreeTsanTest|PersistenceResilienceTest|StreamDropRecoveryTest|AppHostTest"
+      ;;
     --all)
       run_sanitizer "ASan/LSan/UBSan" "/workspace/build/asan" "-fsanitize=address,undefined -fno-omit-frame-pointer -g"
       run_sanitizer "TSan" "/workspace/build/tsan" "-fsanitize=thread -g"
       ;;
     *)
-      printf 'Usage: %s [--asan|--tsan|--all]\n' "$0" >&2
+      printf 'Usage: %s [--asan|--tsan|--flake|--all]\n' "$0" >&2
       exit 2
       ;;
   esac
