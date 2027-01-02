@@ -7,6 +7,7 @@
 #include "internal/audio_rendition_downloader.hpp"
 #include "internal/url_resolver.hpp"
 #include "iptv/network/http_client.hpp"
+#include "iptv/player/stream_error_policy.hpp"
 
 namespace iptv::player {
 
@@ -15,6 +16,10 @@ PlaybackOrchestrator::PlaybackOrchestrator(
     : network_(std::move(network_component)) {}
 
 PlaybackOrchestrator::~PlaybackOrchestrator() { stop(); }
+std::string PlaybackOrchestrator::lastError() const {
+  std::lock_guard<std::mutex> lk(error_mutex_);
+  return last_error_;
+}
 
 void PlaybackOrchestrator::start(const std::string& master_playlist_url) {
   stop();
@@ -108,12 +113,12 @@ void PlaybackOrchestrator::downloadLoop(const std::stop_token& stop_token,
  */
 std::optional<network::ParsedPlaylistBundle> PlaybackOrchestrator::fetchMasterPlaylist(
     const std::string& master_url) {
-  auto master_res = network_->downloadPlaylist(master_url);
-  if (!std::holds_alternative<network::ParsedPlaylistBundle>(master_res)) {
+  auto master_bundle_opt =
+      fetchPlaylistWithRetry(*network_, master_url, error_mutex_, last_error_, fatal_error_);
+  if (!master_bundle_opt) {
     return std::nullopt;
   }
-
-  auto master_bundle = std::get<network::ParsedPlaylistBundle>(std::move(master_res));
+  auto master_bundle = std::move(*master_bundle_opt);
 
   bool is_master_with_variants = master_bundle.playlist.type == manifest::PlaylistType::Master &&
                                  !master_bundle.playlist.variants.empty();
