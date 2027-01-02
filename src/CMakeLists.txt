@@ -27,6 +27,7 @@ add_library(iptv_core STATIC
     player/playback_orchestrator.cpp
     player/player_pipeline.cpp
     player/app_host.cpp
+    player/stream_error_policy.cpp
     renderer/pts_frame_buffer.cpp
     renderer/opengl_renderer.cpp
     renderer/shader_program.cpp
