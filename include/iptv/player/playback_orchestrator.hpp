@@ -87,7 +87,8 @@ class PlaybackOrchestrator {
    * @param master_url The URL of the master playlist.
    * @return An optional containing the parsed bundle if successful and valid.
    */
-  std::optional<network::ParsedPlaylistBundle> fetchMasterPlaylist(const std::string& master_url);
+  std::optional<network::ParsedPlaylistBundle> fetchMasterPlaylist(
+      const std::stop_token& stop_token, const std::string& master_url);
 
   /**
    * @brief Manages the infinite loop for fetching variant playlists and segments.
