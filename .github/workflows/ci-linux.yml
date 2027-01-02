@@ -140,6 +140,7 @@ jobs:
             -e "test/.*" \
             --gcov-ignore-parse-errors=negative_hits.warn \
             --html-details -o build-coverage/reports/coverage.html \
+            --fail-under-line 60 \
             --print-summary
             
       - name: Upload coverage report
@@ -281,6 +282,13 @@ jobs:
           cd $GITHUB_WORKSPACE/build-tsan
           # Set TSan suppressions and run
           TSAN_OPTIONS="halt_on_error=1" ctest --verbose --output-on-failure || true
+
+      - name: Flake-check concurrent tests (3x)
+        run: |
+          cd $GITHUB_WORKSPACE/build-tsan
+          TSAN_OPTIONS="halt_on_error=1:suppressions=$GITHUB_WORKSPACE/tsan_suppressions.txt" \
+            ctest --repeat until-fail:3 --output-on-failure \
+            -R "HotPathLockFreeTsanTest|PersistenceResilienceTest|StreamDropRecoveryTest|AppHostTest"
 
   # ════════════════════════════════════════════════════════════════════
   # RELEASE BUILD - Optimized
