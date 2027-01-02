@@ -1,7 +1,9 @@
 #pragma once
 
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -58,6 +60,10 @@ class PlaybackOrchestrator {
    * queue.
    */
   void stop();
+  [[nodiscard]] std::string lastError() const;
+  [[nodiscard]] bool hasFatalError() const noexcept {
+    return fatal_error_.load(std::memory_order_acquire);
+  }
 
   /**
    * @brief Accesses the thread-safe concurrent queue for the demuxer/decoder.
@@ -125,6 +131,9 @@ class PlaybackOrchestrator {
   iptv::ConcurrentQueue<network::MediaSegmentBundle> audio_segment_queue_{16};
   std::jthread worker_thread_;
   std::jthread audio_worker_thread_;
+  mutable std::mutex error_mutex_;
+  std::string last_error_;
+  std::atomic<bool> fatal_error_{false};
 };
 
 }  // namespace iptv::player
