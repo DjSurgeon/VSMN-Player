@@ -59,6 +59,7 @@ add_executable(unit_tests
     unit/abr/test_abr_manager.cpp
     unit/network/test_network_component.cpp
     unit/player/test_playback_orchestrator.cpp
+    unit/player/test_stream_error_policy.cpp
     unit/renderer/test_pts_frame_buffer.cpp
     unit/renderer/test_renderer_dependencies.cpp
     unit/renderer/test_opengl_renderer.cpp
