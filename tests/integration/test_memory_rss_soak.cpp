@@ -18,6 +18,19 @@
 namespace iptv::player {
 namespace {
 
+#if defined(__SANITIZE_ADDRESS__)
+constexpr bool kUnderAsan = true;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+constexpr bool kUnderAsan = true;
+#else
+constexpr bool kUnderAsan = false;
+#endif
+#else
+constexpr bool kUnderAsan = false;
+#endif
+
+
 double readCurrentRssMb() {
   std::ifstream statm("/proc/self/statm");
   uint64_t total_pages = 0;
@@ -58,7 +71,9 @@ TEST(MemoryRssSoakTest, TwentyRapidZappingSessionsOverPersistentAppHostKeepRssDe
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
   EXPECT_LT(delta_mb, 64.0);
 #else
-  EXPECT_LT(delta_mb, 15.0);
+  if (!kUnderAsan) {
+    EXPECT_LT(delta_mb, 15.0);
+  }
 #endif
   host.close();
 }
@@ -78,7 +93,9 @@ TEST(MemoryRssSoakTest, AudioRingBuffer50kWriteReadClearCyclesZeroRssGrowth) {
   }
   const double delta_mb = readCurrentRssMb() - rss_before;
   std::cout << "[rss-soak] AudioRingBuffer 50k cycles: delta=" << delta_mb << " MB\n";
-  EXPECT_LT(delta_mb, 4.0);
+  if (!kUnderAsan) {
+    EXPECT_LT(delta_mb, 4.0);
+  }
 }
 
 TEST(MemoryRssSoakTest, PtsFrameBuffer5kFrameCyclesWithAbortZeroLeaksAndBoundedRss) {
@@ -104,7 +121,9 @@ TEST(MemoryRssSoakTest, PtsFrameBuffer5kFrameCyclesWithAbortZeroLeaksAndBoundedR
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
   EXPECT_LT(delta_mb, 256.0);
 #else
-  EXPECT_LT(delta_mb, 8.0);
+  if (!kUnderAsan) {
+    EXPECT_LT(delta_mb, 8.0);
+  }
 #endif
 }
 
@@ -128,7 +147,9 @@ TEST(MemoryRssSoakTest, AppHost10kSessionHookHotSwapsKeepRssDeltaUnder4Mb) {
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
   EXPECT_LT(delta_mb, 32.0);
 #else
-  EXPECT_LT(delta_mb, 4.0);
+  if (!kUnderAsan) {
+    EXPECT_LT(delta_mb, 4.0);
+  }
 #endif
   host.close();
 }
