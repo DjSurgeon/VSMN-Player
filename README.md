@@ -67,7 +67,7 @@ Full implementation of zero-copy video rendering (OpenGL 3.3 Core Profile) and a
 - Late video frame dropping and pre-buffer coordination inside `PlayerPipeline`.
 
 ### Rigorous Verification & Metrics (`v1.0-week5`)
-- **356/356** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
+- **480/480** automated unit and integration tests passing green in CI (100% pass rate, 0 compiler warnings).
 - **RSS Backpressure:** Bounded `ConcurrentQueue` + `PtsFrameBuffer` reduced Peak RSS by 41%–83% (RTVE La 1: `611.2 MB -> 100.8 MB`, TV3: `832.3 MB -> 153.7 MB`).
 - **HLS Demuxed Audio (RFC 8216):** Parallel `#EXT-X-MEDIA:TYPE=AUDIO` download, consecutive ID3v2 skipping, ADTS AAC probing, `com.apple.streaming.transportStreamTimestamp` PTS extraction, and `DEFAULT=YES` muxed audio handling.
 - **Pipe Headers:** `|User-Agent=|Referer=` URL support with strict anti-CRLF sanitization.
@@ -106,7 +106,7 @@ graph TD;
 |--------|------------|---------------|
 | **Language** | `C++20` | Leverages modern concepts, smart pointers, `std::jthread`, and `std::stop_token`. |
 | **Build System** | `CMake` + `Conan 2.0` | Industry standard. Guarantees reproducible builds across Linux/macOS/Windows. |
-| **Testing** | `GTest` + `gcovr` | 356/356 unit & integration tests plus 15-min Chaos Soak (268/268). |
+| **Testing** | `GTest` + `gcovr` | 480/480 unit & integration tests (`>= 60%` coverage gate) plus 15-min Chaos Soak (268/268). |
 | **Sanitizers** | `ASan`, `TSan`, `UBSan` | Memory leaks, Data Races, and Undefined Behavior are blocked at CI level. |
 | **Decoders** | `FFmpeg (libavcodec)` | Integrated via Conan, H.264/MPEG-4/AAC decoding, dynamic `SwrContext` resampling. |
 | **Renderers** | `OpenGL 3.3` + `SDL2` | Zero-copy YUV420P GLSL rendering and thread-safe PCM audio playback (`ClockPacer` sync). |
@@ -147,5 +147,5 @@ We welcome contributions! Please see our [CONTRIBUTING.md](CONTRIBUTING.md) for 
 
 ## Roadmap: Where We Are Going
 
-- **Week 7 (`#126`–`#134` — Target `500+` Tests):** Dead-stream HTTP diagnostics & fail-fast, mid-stream drop recovery, persistence TSan crash-safety, 20-cycle RSS ceiling soak, `320x240` to `4K` GUI matrix, CI flake-check (`--repeat until-fail:3`), and `player/`/`demux/`/`network/` fuzz batteries (`reports/coverage_gap_audit.md`).
+- **Week 7 Complete (`9/9`, `#126`–`#134` — `480/480` Tests):** `stream_error_policy` HTTP diagnostics & fail-fast, mid-stream drop recovery (caught real `stop_token` bug in `fetchMasterPlaylist`), persistence TSan crash-safety, 20-cycle RSS soak (`3.43 MB < 15 MB`), `320x240` to `4K` GUI invariants, CI 3x TSan flake-check + `--fail-under-line 60`, and `player/`/`demux/`/`network/` deep & fuzz batteries.
 - **Week 8 (`#135`–`#139` — Android NDK `arm64-v8a`):** Hexagonal `IVideoSink`/`IAudioSink` ports (`-DIPTV_CORE_ONLY=ON`; only 14 desktop files in `src/`, 0 in `include/`), Android NDK Conan 2.0 toolchain, `HwAccelMode::MediaCodec`, `Oboe/AAudio` + `EGL/GLES 3.0`, and thin JNI + Jetpack Compose MVP.
